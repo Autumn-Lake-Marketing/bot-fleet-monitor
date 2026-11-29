@@ -166,8 +166,143 @@ struct CodingSession: Decodable, Hashable {
     var lastSeenAt: Double?
     /// paused_limit, stalled or pr_ready. A badge on the session row only.
     var attentionReason: String?
+    /// Click-to-open details. Nil on today's production Worker and for sessions the collector sent
+    /// none for; the details panel then shows "n/a".
+    var details: SessionDetails?
 
     var helperList: [SessionHelper] { helpers ?? [] }
+
+    private enum Keys: String, CodingKey {
+        case id, tool, title, status, step, steps, helpers, startedAt, updatedAt, finishedAt, limitReset, ownerBotId,
+             ownerName, account, prUrl, ci, repo, branch, agentUrl, model, effort, alive, lastSeenAt,
+             attentionReason, details
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        id = try c.decode(String.self, forKey: .id)
+        tool = try c.decodeIfPresent(String.self, forKey: .tool)
+        title = try c.decode(String.self, forKey: .title)
+        status = try c.decode(String.self, forKey: .status)
+        step = try c.decodeIfPresent(Int.self, forKey: .step)
+        steps = try c.decodeIfPresent(Int.self, forKey: .steps)
+        helpers = try c.decodeIfPresent([SessionHelper].self, forKey: .helpers)
+        startedAt = try c.decode(Double.self, forKey: .startedAt)
+        updatedAt = try c.decode(Double.self, forKey: .updatedAt)
+        finishedAt = try c.decodeIfPresent(Double.self, forKey: .finishedAt)
+        limitReset = try c.decodeIfPresent(Double.self, forKey: .limitReset)
+        ownerBotId = try c.decodeIfPresent(String.self, forKey: .ownerBotId)
+        ownerName = try c.decodeIfPresent(String.self, forKey: .ownerName)
+        account = try c.decode(String.self, forKey: .account)
+        prUrl = try c.decodeIfPresent(String.self, forKey: .prUrl)
+        ci = try c.decodeIfPresent(SessionCI.self, forKey: .ci)
+        repo = try c.decodeIfPresent(String.self, forKey: .repo)
+        branch = try c.decodeIfPresent(String.self, forKey: .branch)
+        agentUrl = try c.decodeIfPresent(String.self, forKey: .agentUrl)
+        model = try c.decodeIfPresent(String.self, forKey: .model)
+        effort = try c.decodeIfPresent(String.self, forKey: .effort)
+        alive = try c.decode(Bool.self, forKey: .alive)
+        lastSeenAt = try c.decodeIfPresent(Double.self, forKey: .lastSeenAt)
+        attentionReason = try c.decodeIfPresent(String.self, forKey: .attentionReason)
+        // Details are extra: one that does not decode is dropped, never the session or the list.
+        details = (try? c.decodeIfPresent(SessionDetails.self, forKey: .details)) ?? nil
+    }
+}
+
+// MARK: Session details (optional, src/shared/model.ts SessionDetails)
+
+/// Everything the click-to-open panel shows. Every field may be nil: nil means the collector does
+/// not have it, and the panel says "n/a". Each part decodes on its own, so one odd value only
+/// blanks that part.
+struct SessionDetails: Decodable, Hashable {
+    var task: String?
+    var plan: [PlanStep] = []
+    var activity: [ActivityLine] = []
+    var worktree: String?
+    var provider: String?
+    var runtimeMode: String?
+    var fastMode: Bool?
+    var contextUsed: Double?
+    var contextMax: Double?
+    var tokens: Tokens?
+    var costUsd: Double?
+    /// reported or estimate. A cost with no source is an estimate.
+    var costSource: String?
+    var review: Review?
+
+    struct PlanStep: Decodable, Hashable {
+        var text: String
+        /// done, current, pending or failed.
+        var state: String
+    }
+
+    struct ActivityLine: Decodable, Hashable {
+        var at: Double?
+        /// message, tool or error.
+        var kind: String
+        var text: String
+        var tool: String?
+    }
+
+    struct Tokens: Decodable, Hashable {
+        var input: Double?
+        var output: Double?
+        var cacheRead: Double?
+        var cacheWrite: Double?
+    }
+
+    struct Score: Decodable, Hashable {
+        var name: String
+        var score: Double?
+        var round: Int?
+        var status: String?
+    }
+
+    struct Review: Decodable, Hashable {
+        var round: Int?
+        var rounds: Int?
+        var target: Double?
+        var status: String?
+        var verdict: String?
+        var scores: [Score] = []
+        /// Nil: not tracked (n/a). Empty: none open.
+        var blockers: [String]?
+
+        private enum Keys: String, CodingKey { case round, rounds, target, status, verdict, scores, blockers }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            round = try? c.decodeIfPresent(Int.self, forKey: .round)
+            rounds = try? c.decodeIfPresent(Int.self, forKey: .rounds)
+            target = try? c.decodeIfPresent(Double.self, forKey: .target)
+            status = try? c.decodeIfPresent(String.self, forKey: .status)
+            verdict = try? c.decodeIfPresent(String.self, forKey: .verdict)
+            scores = (try? c.decodeIfPresent([Score].self, forKey: .scores)) ?? []
+            blockers = (try? c.decodeIfPresent([String].self, forKey: .blockers)) ?? nil
+        }
+    }
+
+    private enum Keys: String, CodingKey {
+        case task, plan, activity, worktree, provider, runtimeMode, fastMode, contextUsed, contextMax, tokens, costUsd,
+             costSource, review
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        task = try? c.decodeIfPresent(String.self, forKey: .task)
+        plan = (try? c.decodeIfPresent([PlanStep].self, forKey: .plan)) ?? []
+        activity = (try? c.decodeIfPresent([ActivityLine].self, forKey: .activity)) ?? []
+        worktree = try? c.decodeIfPresent(String.self, forKey: .worktree)
+        provider = try? c.decodeIfPresent(String.self, forKey: .provider)
+        runtimeMode = try? c.decodeIfPresent(String.self, forKey: .runtimeMode)
+        fastMode = try? c.decodeIfPresent(Bool.self, forKey: .fastMode)
+        contextUsed = try? c.decodeIfPresent(Double.self, forKey: .contextUsed)
+        contextMax = try? c.decodeIfPresent(Double.self, forKey: .contextMax)
+        tokens = try? c.decodeIfPresent(Tokens.self, forKey: .tokens)
+        costUsd = try? c.decodeIfPresent(Double.self, forKey: .costUsd)
+        costSource = try? c.decodeIfPresent(String.self, forKey: .costSource)
+        review = try? c.decodeIfPresent(Review.self, forKey: .review)
+    }
 }
 
 struct UsageMeter: Decodable, Hashable {

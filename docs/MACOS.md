@@ -48,7 +48,13 @@ also attached to the GitHub Release.
   go: Main Claude, else Cursor. It never sends you to Admin Claude or Codex.
 - **Coding sessions**: T3, Claude and Cursor sessions that are live or ended in the last 24 hours,
   each with the bot that started it, its status, account and run time. Live is green; finished is
-  grey.
+  grey. **Click a session** for its details in a side panel (the whole window when it is narrow):
+  task and plan, the last 20 activity lines (newest first, refreshed with every poll), repo, branch,
+  worktree, PR and CI, model, effort, account, runtime mode, context and helpers, tokens and cost,
+  review-stack scores and blockers, and owner and times. Anything the feed does not carry reads
+  **n/a**. Cost is shown whenever the collector has a number, marked **reported** or **est.**
+  (an estimate, or a cost whose source can't be told apart); n/a only when there is no number. Escape, the close button
+  or a click outside closes it. Right-click a session for Open PR or Open agent.
 - **Recently used**: bots by last activity (the later of the bot's own reports and any coding
   session it owns), with its symbol, name, one line and status. A dot on the symbol means it needs
   you; those rows are not pinned to the top. Click one to open it in Focus. Right-click for Open

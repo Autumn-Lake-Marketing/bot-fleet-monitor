@@ -82,6 +82,17 @@ export const LIMITS = {
   poolLabelChars: 40,
   maxHelpers: 20,
   maxMeters: 8,
+  /** Optional per-session details (shown only when a session is clicked). */
+  detailTaskChars: 280,
+  detailPlanSteps: 30,
+  detailPlanChars: 120,
+  detailActivityItems: 20,
+  detailActivityChars: 160,
+  detailToolChars: 40,
+  detailShortChars: 40,
+  detailReviewers: 12,
+  detailBlockers: 10,
+  detailBlockerChars: 160,
   /** Snapshot posts per minute for the sessions key (sessions and usage, separately). */
   snapshotsPerMinute: 30,
   /** Grok-plan posts per account per minute. Does not spend the bot-report budget. */
@@ -106,6 +117,14 @@ export type DisplaySessionStatus = ReportedSessionStatus | "stalled";
 
 export const ATTENTION_REASONS = ["paused_limit", "stalled", "pr_ready"] as const;
 export type AttentionReason = (typeof ATTENTION_REASONS)[number];
+
+/** Plan step state in a session's details. */
+export const PLAN_STATES = ["done", "current", "pending", "failed"] as const;
+export type PlanState = (typeof PLAN_STATES)[number];
+
+/** One line of a session's recent activity. */
+export const ACTIVITY_KINDS = ["message", "tool", "error"] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
 export const POOL_GROUPS = ["claude", "cursor", "codex", "api"] as const;
 export type PoolGroup = (typeof POOL_GROUPS)[number];
@@ -166,6 +185,79 @@ export interface CodingSession {
   alive: boolean;
   lastSeenAt: number;
   attentionReason: AttentionReason | null;
+  /** Present only when the collector sent details. Old snapshots have none. */
+  details?: SessionDetails;
+}
+
+export interface SessionPlanStep {
+  text: string;
+  state: PlanState;
+}
+
+/** A one-line summary of an assistant message, tool call or error. Never the raw content. */
+export interface SessionActivity {
+  at: number | null;
+  kind: ActivityKind;
+  text: string;
+  /** Tool name for `tool` and `error` items. */
+  tool: string | null;
+}
+
+/** Where a session's cost came from: the tool or account feed reported it, or a per-run estimate. */
+export const COST_SOURCES = ["reported", "estimate"] as const;
+export type CostSource = (typeof COST_SOURCES)[number];
+
+/** Token counts the collector read from the tool's own log. Null when it did not report one. */
+export interface SessionTokens {
+  input: number | null;
+  output: number | null;
+  cacheRead: number | null;
+  cacheWrite: number | null;
+}
+
+export interface SessionReviewScore {
+  name: string;
+  score: number | null;
+  round: number | null;
+  status: string | null;
+}
+
+export interface SessionReview {
+  round: number | null;
+  rounds: number | null;
+  target: number | null;
+  status: string | null;
+  verdict: string | null;
+  scores: SessionReviewScore[];
+  /** Open blockers. Null when the collector does not track them (not the same as none). */
+  blockers: string[] | null;
+}
+
+/**
+ * Optional click-to-open details. Every field may be null: null means the collector does
+ * not have it, and the app shows "n/a". Nothing here is estimated.
+ */
+export interface SessionDetails {
+  /** Redacted, truncated summary of the task. Never the raw prompt. */
+  task: string | null;
+  plan: SessionPlanStep[];
+  /** Newest first. */
+  activity: SessionActivity[];
+  /** Worktree folder name (basename only). */
+  worktree: string | null;
+  /** Provider behind the session (claude, codex, cursor, …). */
+  provider: string | null;
+  /** full-access, bypassPermissions, acceptEdits, … */
+  runtimeMode: string | null;
+  fastMode: boolean | null;
+  contextUsed: number | null;
+  contextMax: number | null;
+  tokens: SessionTokens | null;
+  /** Cost so far in dollars, as the collector has it. Null only when there is no number at all. */
+  costUsd: number | null;
+  /** `reported` or `estimate`. A cost whose source can't be told apart is `estimate`. Null with no cost. */
+  costSource: CostSource | null;
+  review: SessionReview | null;
 }
 
 export interface UsageMeter {

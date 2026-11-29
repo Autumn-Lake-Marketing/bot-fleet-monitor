@@ -60,6 +60,62 @@ jobs:
           "$BIN" --snapshot ci/sample-state.json shots/monitor-1024-dark.png tab=monitor width=1024 height=720 dark > /dev/null
           "$BIN" --snapshot ci/sample-state.json shots/monitor-switch-FIXTURE.png tab=monitor usage=switch > shots/monitor-switch.log
           "$BIN" --snapshot ci/sample-state.json shots/later.png tab=later > /dev/null
+          # Click-to-open session details: full fixture (wide, narrow, dark), a session with no details,
+          # and a session from the frozen production reply (old Worker, no details at all).
+          "$BIN" --snapshot ci/sample-state.json shots/details.png tab=monitor details=t3-pricing-page width=1440 height=900 > shots/details.log
+          "$BIN" --snapshot ci/sample-state.json shots/details-narrow.png tab=monitor details=t3-pricing-page width=600 height=1400 > /dev/null
+          "$BIN" --snapshot ci/sample-state.json shots/details-dark.png tab=monitor details=t3-pricing-page dark > /dev/null
+          "$BIN" --snapshot ci/sample-state.json shots/details-none.png tab=monitor details=cc-copy-audit width=1440 height=900 > shots/details-none.log
+          "$BIN" --snapshot ci/sample-state.json shots/details-reported.png tab=monitor details=t3-folder-sync > shots/details-reported.log
+          "$BIN" --snapshot ../docs/screenshots/simple-main/live-state.json shots/details-old-feed.png tab=monitor details=t3-f9760ab3 > shots/details-old.log
+          grep -E '^(DETAILS|DTASK|DPLAN|DACTIVITY|DFIELD|  DSTEP|  DACT) ' shots/details.log shots/details-none.log shots/details-reported.log shots/details-old.log
+          # Everything the fixture carries, as sent; nothing invented. The estimated cost is labelled est.
+          grep -Fx 'DETAILS t3-pricing-page | Pricing page redesign | In review' shots/details.log
+          grep -F 'DTASK Redesign the pricing page: three plan cards' shots/details.log
+          grep -Fx 'DPLAN 5 of 7 done' shots/details.log
+          grep -Fx '  DSTEP current | Review stack, round 2' shots/details.log
+          grep -Fx 'DACTIVITY 9' shots/details.log
+          grep -Fx '  DACT 12:34 PM | error | Bash | npm test: 1 failing (PricingToggle keeps focus)' shots/details.log
+          grep -Fx 'DFIELD Code | PR | PR #52 | https://github.com/example/site/pull/52' shots/details.log
+          grep -Fx 'DFIELD Code | CI | passing | https://github.com/example/site/pull/52/checks' shots/details.log
+          grep -Fx 'DFIELD Code | Worktree | site-feat-pricing-page-wt' shots/details.log
+          grep -Fx 'DFIELD Code | Agent | n/a' shots/details.log
+          grep -Fx 'DFIELD Runtime | Model | claude-sonnet' shots/details.log
+          grep -Fx 'DFIELD Runtime | Effort | high' shots/details.log
+          grep -Fx 'DFIELD Runtime | Account | Main Claude' shots/details.log
+          grep -Fx 'DFIELD Runtime | Runtime mode | full-access' shots/details.log
+          grep -Fx 'DFIELD Runtime | Fast mode | Off' shots/details.log
+          grep -Fx 'DFIELD Runtime | Context | 81.4k of 200k (41%)' shots/details.log
+          grep -Fx 'DFIELD Runtime | Helpers | 4 (2 running)' shots/details.log
+          grep -Fx 'DFIELD Cost | Output tokens | 96.2k' shots/details.log
+          grep -Fx 'DFIELD Cost | Cache read | 18.1M' shots/details.log
+          grep -Fx 'DFIELD Cost | Cache write | 300k' shots/details.log
+          grep -Fx 'DFIELD Cost | Cost so far | $4.87 · est.' shots/details.log
+          grep -Fx 'DFIELD Review | Round | 2 of 5' shots/details.log
+          grep -Fx 'DFIELD Review | Scores | Opus 9 · Codex 9 · Gemini Neon – · Grok –' shots/details.log
+          grep -Fx 'DFIELD Review | Open blockers | Codex R1-F2: yearly price rounds to the cent before the discount' shots/details.log
+          grep -Fx 'DFIELD Timing | Owner bot | Link Shortener PM' shots/details.log
+          grep -Fx 'DFIELD Timing | Started | Wed, Nov 25, 11:35 AM' shots/details.log
+          grep -Fx 'DFIELD Timing | Finished | Not yet' shots/details.log
+          # No details from the collector: n/a, never a default; base fields still real.
+          grep -Fx 'DTASK n/a' shots/details-none.log
+          grep -Fx 'DPLAN step 96 of 140' shots/details-none.log
+          grep -Fx 'DACTIVITY 0' shots/details-none.log
+          grep -Fx 'DFIELD Code | Worktree | n/a' shots/details-none.log
+          grep -Fx 'DFIELD Runtime | Model | claude-opus' shots/details-none.log
+          grep -Fx 'DFIELD Runtime | Effort | n/a' shots/details-none.log
+          grep -Fx 'DFIELD Cost | Input tokens | n/a' shots/details-none.log
+          grep -Fx 'DFIELD Cost | Cost so far | n/a' shots/details-none.log
+          # A cost the collector marked reported says so; tokens and cost only, the rest n/a.
+          grep -Fx 'DFIELD Cost | Cost so far | $2.40 · reported' shots/details-reported.log
+          grep -Fx 'DFIELD Cost | Output tokens | 41.8k' shots/details-reported.log
+          grep -Fx 'DTASK n/a' shots/details-reported.log
+          grep -Fx 'DFIELD Review | Round | n/a' shots/details-none.log
+          grep -Fx 'DFIELD Review | Open blockers | n/a' shots/details-none.log
+          # Today's production reply (no details field anywhere) still decodes and opens the panel.
+          grep -F 'STATE version=2' shots/details-old.log
+          grep -E '^DETAILS t3-f9760ab3 \| ' shots/details-old.log
+          grep -Fx 'DTASK n/a' shots/details-old.log
           # The same window from the frozen live GET /api/v1/state (Nov 26), for docs/screenshots/simple-main/.
           LIVE=../docs/screenshots/simple-main/live-state.json
           mkdir -p shots/live

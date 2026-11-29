@@ -103,6 +103,54 @@ Auth: `Authorization: Bearer <INGEST_KEY_SESSIONS>`. Body cap 256 KB, at most 20
 | `ci` | Optional `{state, url?}`. `url` is https. A string is rejected. |
 | `repo`, `branch`, `model`, `effort` | Optional short text. `model` and `effort` may be null. |
 | `attentionReason` | Optional `paused_limit`, `stalled`, or `pr_ready`. An FYI badge on the coding-session row only. It never puts a bot into Needs my attention. |
+| `details` | Optional object, shown only when a session is clicked in the Mac app. See below. Omitted or `null`: the session has no details and the app shows "n/a". |
+
+### `details` (optional)
+
+Older collectors don't send it, and old snapshots keep working without it. Every field inside
+may be missing or `null`, which means "the collector does not have it". The only estimate it may
+carry is a cost, and that is always labelled (`costSource`). The app shows "n/a" for a missing field.
+
+```json
+"details": {
+  "task": "Add click-to-open session details to the Monitor view…",
+  "plan": [{ "text": "Worker: validate details", "state": "done" }, { "text": "Mac app panel", "state": "current" }],
+  "activity": [
+    { "at": 1764003600000, "kind": "tool", "text": "Run the Worker tests", "tool": "Bash" },
+    { "at": 1764003500000, "kind": "message", "text": "Worker tests pass.", "tool": null }
+  ],
+  "worktree": "bot-fleet-monitor-feat-session-details-wt",
+  "provider": "claude",
+  "runtimeMode": "full-access",
+  "fastMode": null,
+  "contextUsed": 81000,
+  "contextMax": 200000,
+  "tokens": { "input": 1200, "output": 3400, "cacheRead": 560000, "cacheWrite": 12000 },
+  "costUsd": 4.87,
+  "costSource": "estimate",
+  "review": { "round": 1, "rounds": 5, "target": 9, "status": "reviewing", "verdict": null,
+              "scores": [{ "name": "Opus", "score": 9, "round": 1, "status": "done" }], "blockers": null }
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `task` | A redacted summary of the task, truncated to 280 characters. Never the raw prompt. |
+| `plan` | At most 30 `{text, state}`. `text` is truncated to 120. `state` is `done`, `current`, `pending` or `failed`. |
+| `activity` | At most 20 one-line summaries, newest first: `{at, kind, text, tool}`. `kind` is `message`, `tool` or `error`. `text` is truncated to 160 and must not be empty. `at` is a timestamp or null. `tool` is truncated to 40. |
+| `worktree` | Folder name only (no path), truncated to 80. |
+| `provider`, `runtimeMode` | Short text, truncated to 40 (`claude`, `codex`; `full-access`, `bypassPermissions`, …). |
+| `fastMode` | Boolean or null. |
+| `contextUsed`, `contextMax` | Tokens, 0–100,000,000, or null. |
+| `tokens` | `{input, output, cacheRead, cacheWrite}`, each 0–10^12 or null. All null is stored as `null`. |
+| `costUsd` | Cost so far in dollars, 0–1,000,000, rounded to cents. Null only when the collector has no number at all. |
+| `costSource` | `reported` (the tool or an account usage feed reported it) or `estimate` (a per-run estimate, e.g. from a price table). A cost sent without a source, or whose source can't be told apart, is stored as `estimate`. Null when there is no cost. The app shows "$4.87 · est." or "$4.87 · reported". |
+| `review` | `{round, rounds, target, status, verdict, scores, blockers}`. `verdict` is truncated to 280. `scores` is at most 12 `{name, score (0–100), round, status}`. `blockers` is at most 10 lines of up to 160 characters, or `null` when they are not tracked (not the same as `[]`, which means none). |
+
+Unknown fields inside `details` are `400`. The credential rule below applies to every text
+field in it. The 256 KB body cap covers the details too, so the collector caps and drops the
+details of older sessions first.
+
 
 There is no `pool` field. Unknown fields are `400`. Anything that looks like a credential
 (`ghp_`, `sk-`, `xoxb-`, `AKIA`, `bfw_`/`bfl_`/`bfs_`/`bfr_`/`bfc_`, a private key, `Bearer` plus a

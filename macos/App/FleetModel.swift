@@ -92,7 +92,9 @@ final class FleetModel: ObservableObject {
     /// Last HTTP status from /api/v1/state. 404 means the server is not v2 yet.
     @Published var httpStatus: Int?
     /// Opens on Monitor every launch.
-    @Published var tab: DashboardTab = .monitor
+    @Published var tab: DashboardTab = .monitor {
+        didSet { if tab != .monitor { detailSessionId = nil } }
+    }
     @Published var filter: AccountFilter {
         didSet {
             UserDefaults.standard.set(filter.rawValue, forKey: "botfleet.filter")
@@ -104,6 +106,8 @@ final class FleetModel: ObservableObject {
     @Published var focusKey: String?
     /// The Save for later toast, cleared after about 6 seconds.
     @Published var toast: SaveToast?
+    /// The coding session whose details panel is open on Monitor. Nil: closed.
+    @Published var detailSessionId: String?
     /// Changes sent but not yet answered, per `account:id`. Re-applied to every read until Fleet
     /// answers, so a poll in between never flips the bot back.
     private struct PendingSave {
@@ -239,6 +243,8 @@ final class FleetModel: ObservableObject {
                 fresh.applySaved(key: key, savedAt: change.saved ? (current ?? fresh.now) : nil)
             }
             noteNewItems(fresh.attention)
+            // A session that left the feed closes its panel, so it never reopens by itself later.
+            if let id = detailSessionId, !fresh.sessions.contains(where: { $0.id == id }) { detailSessionId = nil }
             state = fresh
             problem = nil
             lastSuccess = Fmt.date(fresh.now)
@@ -457,6 +463,7 @@ final class FleetModel: ObservableObject {
         lastSuccess = nil
         httpStatus = nil
         focusKey = nil
+        detailSessionId = nil
         primed = false
         seen = []
         UserDefaults.standard.set(false, forKey: "botfleet.attentionPrimed")
