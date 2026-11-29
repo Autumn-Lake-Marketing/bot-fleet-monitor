@@ -273,8 +273,12 @@ struct SessionDetailsPanel: View {
         if items.isEmpty {
             Text(DetailRules.na).font(Theme.F.small).foregroundStyle(Theme.text3)
         } else {
+            // One time column for the whole list: wider when any line is from an earlier day ("Nov 23, 4:40 PM").
+            let earlier = items.contains { item in item.at.map { !Fmt.isSameDay($0, now) } ?? false }
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in ActivityRow(item: item, now: now) }
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    ActivityRow(item: item, now: now, timeWidth: earlier ? 100 : 62)
+                }
             }
         }
     }
@@ -404,11 +408,13 @@ private struct PlanStepRow: View {
 private struct ActivityRow: View {
     let item: SessionDetails.ActivityLine
     let now: Double
+    let timeWidth: CGFloat
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(item.at.map { Fmt.pastClock($0, now: now) } ?? DetailRules.na).font(Theme.F.caption).monospacedDigit()
-                .foregroundStyle(Theme.text3).lineLimit(1).fixedSize().frame(minWidth: 62, alignment: .leading)
+                .foregroundStyle(Theme.text3).lineLimit(1).minimumScaleFactor(0.85)
+                .frame(width: timeWidth, alignment: .leading)
             Image(systemName: icon).font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(item.kind == "error" ? Theme.fg(.red) : Theme.text3).frame(width: 12)
             VStack(alignment: .leading, spacing: 0) {
