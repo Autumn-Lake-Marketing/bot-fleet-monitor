@@ -66,9 +66,10 @@ jobs:
           "$BIN" --snapshot ci/sample-state.json shots/details-narrow.png tab=monitor details=t3-pricing-page width=600 height=1400 > /dev/null
           "$BIN" --snapshot ci/sample-state.json shots/details-dark.png tab=monitor details=t3-pricing-page dark > /dev/null
           "$BIN" --snapshot ci/sample-state.json shots/details-none.png tab=monitor details=cc-copy-audit width=1440 height=900 > shots/details-none.log
+          "$BIN" --snapshot ci/sample-state.json shots/details-reported.png tab=monitor details=t3-folder-sync > shots/details-reported.log
           "$BIN" --snapshot ../docs/screenshots/simple-main/live-state.json shots/details-old-feed.png tab=monitor details=t3-f9760ab3 > shots/details-old.log
-          grep -E '^(DETAILS|DTASK|DPLAN|DACTIVITY|DFIELD|  DSTEP|  DACT) ' shots/details.log shots/details-none.log shots/details-old.log
-          # Everything the fixture carries, as sent; nothing invented (cost stays n/a).
+          grep -E '^(DETAILS|DTASK|DPLAN|DACTIVITY|DFIELD|  DSTEP|  DACT) ' shots/details.log shots/details-none.log shots/details-reported.log shots/details-old.log
+          # Everything the fixture carries, as sent; nothing invented. The estimated cost is labelled est.
           grep -Fx 'DETAILS t3-pricing-page | Pricing page redesign | In review' shots/details.log
           grep -F 'DTASK Redesign the pricing page: three plan cards' shots/details.log
           grep -Fx 'DPLAN 5 of 7 done' shots/details.log
@@ -88,7 +89,7 @@ jobs:
           grep -Fx 'DFIELD Cost | Output tokens | 96.2k' shots/details.log
           grep -Fx 'DFIELD Cost | Cache read | 18.1M' shots/details.log
           grep -Fx 'DFIELD Cost | Cache write | 300k' shots/details.log
-          grep -Fx 'DFIELD Cost | Cost so far | n/a' shots/details.log
+          grep -Fx 'DFIELD Cost | Cost so far | $4.87 · est.' shots/details.log
           grep -Fx 'DFIELD Review | Round | 2 of 5' shots/details.log
           grep -Fx 'DFIELD Review | Scores | Opus 9 · Codex 9 · Gemini Neon – · Grok –' shots/details.log
           grep -Fx 'DFIELD Review | Open blockers | Codex R1-F2: yearly price rounds to the cent before the discount' shots/details.log
@@ -103,6 +104,11 @@ jobs:
           grep -Fx 'DFIELD Runtime | Model | claude-opus' shots/details-none.log
           grep -Fx 'DFIELD Runtime | Effort | n/a' shots/details-none.log
           grep -Fx 'DFIELD Cost | Input tokens | n/a' shots/details-none.log
+          grep -Fx 'DFIELD Cost | Cost so far | n/a' shots/details-none.log
+          # A cost the collector marked reported says so; tokens and cost only, the rest n/a.
+          grep -Fx 'DFIELD Cost | Cost so far | $2.40 · reported' shots/details-reported.log
+          grep -Fx 'DFIELD Cost | Output tokens | 41.8k' shots/details-reported.log
+          grep -Fx 'DTASK n/a' shots/details-reported.log
           grep -Fx 'DFIELD Review | Round | n/a' shots/details-none.log
           grep -Fx 'DFIELD Review | Open blockers | n/a' shots/details-none.log
           # Today's production reply (no details field anywhere) still decodes and opens the panel.

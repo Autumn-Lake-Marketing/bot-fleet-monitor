@@ -8,6 +8,7 @@ import {
   LIMITS,
   ACTIVITY_KINDS,
   ATTENTION_REASONS,
+  COST_SOURCES,
   METER_STATES,
   PLAN_STATES,
   POOL_GROUPS,
@@ -26,6 +27,7 @@ import {
   type PoolGroup,
   type ReportedSessionStatus,
   type ActivityKind,
+  type CostSource,
   type PlanState,
   type SessionActivity,
   type SessionCi,
@@ -248,6 +250,7 @@ const DETAIL_FIELDS = [
   "contextMax",
   "tokens",
   "costUsd",
+  "costSource",
   "review",
 ] as const;
 const PLAN_FIELDS = ["text", "state"] as const;
@@ -591,6 +594,11 @@ function parseReview(value: unknown): SessionReview | null {
 function parseDetails(value: unknown): SessionDetails | undefined {
   if (value === undefined || value === null) return undefined;
   const obj = detailObject(value, "details", DETAIL_FIELDS);
+  const costUsd = optionalAmount(obj, "costUsd", 1_000_000, 2);
+  let costSource: CostSource | null = null;
+  if (obj.costSource !== undefined && obj.costSource !== null) {
+    costSource = oneOf<CostSource>(obj.costSource, "costSource", COST_SOURCES);
+  }
   return {
     task: optionalText(obj, "task", LIMITS.detailTaskChars),
     plan: detailArray(obj.plan, "plan", LIMITS.detailPlanSteps).map((item, index) => parsePlanStep(item, index)),
@@ -604,7 +612,9 @@ function parseDetails(value: unknown): SessionDetails | undefined {
     contextUsed: optionalAmount(obj, "contextUsed", 100_000_000),
     contextMax: optionalAmount(obj, "contextMax", 100_000_000),
     tokens: parseTokens(obj.tokens),
-    costUsd: optionalAmount(obj, "costUsd", 1_000_000, 2),
+    costUsd,
+    // A cost with no stated source is labelled an estimate; no cost means no source.
+    costSource: costUsd === null ? null : (costSource ?? "estimate"),
     review: parseReview(obj.review),
   };
 }

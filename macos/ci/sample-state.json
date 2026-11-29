@@ -1157,7 +1157,8 @@
           "cacheRead": 18067696,
           "cacheWrite": 299836
         },
-        "costUsd": null,
+        "costUsd": 4.87,
+        "costSource": "estimate",
         "review": {
           "round": 2,
           "rounds": 5,
@@ -1328,7 +1329,17 @@
       "effort": null,
       "alive": true,
       "lastSeenAt": 1795603691963,
-      "attentionReason": "pr_ready"
+      "attentionReason": "pr_ready",
+      "details": {
+        "tokens": {
+          "input": 3120,
+          "output": 41800,
+          "cacheRead": 2210000,
+          "cacheWrite": 88000
+        },
+        "costUsd": 2.4,
+        "costSource": "reported"
+      }
     },
     {
       "id": "t3-reply-drafts",

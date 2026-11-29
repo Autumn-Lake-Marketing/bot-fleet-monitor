@@ -52,7 +52,8 @@ also attached to the GitHub Release.
   task and plan, the last 20 activity lines (newest first, refreshed with every poll), repo, branch,
   worktree, PR and CI, model, effort, account, runtime mode, context and helpers, tokens and cost,
   review-stack scores and blockers, and owner and times. Anything the feed does not carry reads
-  **n/a**; nothing is estimated (cost stays n/a until a tool reports it). Escape, the close button
+  **n/a**. Cost is shown whenever the collector has a number, marked **reported** or **est.**
+  (an estimate, or a cost whose source can't be told apart); n/a only when there is no number. Escape, the close button
   or a click outside closes it. Right-click a session for Open PR or Open agent.
 - **Recently used**: bots by last activity (the later of the bot's own reports and any coding
   session it owns), with its symbol, name, one line and status. A dot on the symbol means it needs

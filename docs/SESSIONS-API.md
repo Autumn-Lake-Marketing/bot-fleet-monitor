@@ -108,8 +108,8 @@ Auth: `Authorization: Bearer <INGEST_KEY_SESSIONS>`. Body cap 256 KB, at most 20
 ### `details` (optional)
 
 Older collectors don't send it, and old snapshots keep working without it. Every field inside
-may be missing or `null`, which means "the collector does not have it". Nothing in it is an
-estimate. The app shows "n/a" for a missing field.
+may be missing or `null`, which means "the collector does not have it". The only estimate it may
+carry is a cost, and that is always labelled (`costSource`). The app shows "n/a" for a missing field.
 
 ```json
 "details": {
@@ -126,7 +126,8 @@ estimate. The app shows "n/a" for a missing field.
   "contextUsed": 81000,
   "contextMax": 200000,
   "tokens": { "input": 1200, "output": 3400, "cacheRead": 560000, "cacheWrite": 12000 },
-  "costUsd": null,
+  "costUsd": 4.87,
+  "costSource": "estimate",
   "review": { "round": 1, "rounds": 5, "target": 9, "status": "reviewing", "verdict": null,
               "scores": [{ "name": "Opus", "score": 9, "round": 1, "status": "done" }], "blockers": null }
 }
@@ -142,7 +143,8 @@ estimate. The app shows "n/a" for a missing field.
 | `fastMode` | Boolean or null. |
 | `contextUsed`, `contextMax` | Tokens, 0–100,000,000, or null. |
 | `tokens` | `{input, output, cacheRead, cacheWrite}`, each 0–10^12 or null. All null is stored as `null`. |
-| `costUsd` | Dollars, 0–1,000,000, or null. Send only a cost the tool itself reported, never a price-table estimate. |
+| `costUsd` | Cost so far in dollars, 0–1,000,000, rounded to cents. Null only when the collector has no number at all. |
+| `costSource` | `reported` (the tool or an account usage feed reported it) or `estimate` (a per-run estimate, e.g. from a price table). A cost sent without a source, or whose source can't be told apart, is stored as `estimate`. Null when there is no cost. The app shows "$4.87 · est." or "$4.87 · reported". |
 | `review` | `{round, rounds, target, status, verdict, scores, blockers}`. `verdict` is truncated to 280. `scores` is at most 12 `{name, score (0–100), round, status}`. `blockers` is at most 10 lines of up to 160 characters, or `null` when they are not tracked (not the same as `[]`, which means none). |
 
 Unknown fields inside `details` are `400`. The credential rule below applies to every text

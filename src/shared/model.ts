@@ -203,6 +203,10 @@ export interface SessionActivity {
   tool: string | null;
 }
 
+/** Where a session's cost came from: the tool or account feed reported it, or a per-run estimate. */
+export const COST_SOURCES = ["reported", "estimate"] as const;
+export type CostSource = (typeof COST_SOURCES)[number];
+
 /** Token counts the collector read from the tool's own log. Null when it did not report one. */
 export interface SessionTokens {
   input: number | null;
@@ -249,8 +253,10 @@ export interface SessionDetails {
   contextUsed: number | null;
   contextMax: number | null;
   tokens: SessionTokens | null;
-  /** Only a cost the tool itself reported. Never a price-table estimate. */
+  /** Cost so far in dollars, as the collector has it. Null only when there is no number at all. */
   costUsd: number | null;
+  /** `reported` or `estimate`. A cost whose source can't be told apart is `estimate`. Null with no cost. */
+  costSource: CostSource | null;
   review: SessionReview | null;
 }
 

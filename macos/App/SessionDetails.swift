@@ -62,8 +62,15 @@ enum DetailRules {
             DetailField(label: "Output tokens", value: t?.output.map(compact)),
             DetailField(label: "Cache read", value: t?.cacheRead.map(compact)),
             DetailField(label: "Cache write", value: t?.cacheWrite.map(compact)),
-            DetailField(label: "Cost so far", value: s.details?.costUsd.map { String(format: "$%.2f", $0) }),
+            DetailField(label: "Cost so far", value: costText(s.details)),
         ]
+    }
+
+    /// "$4.87 · reported" or "$4.87 · est.". Any source other than reported (or none) reads est.
+    /// n/a only when there is no number at all.
+    static func costText(_ d: SessionDetails?) -> String? {
+        guard let usd = d?.costUsd else { return nil }
+        return String(format: "$%.2f", usd) + (d?.costSource == "reported" ? " · reported" : " · est.")
     }
 
     static func review(_ s: CodingSession) -> [DetailField] {

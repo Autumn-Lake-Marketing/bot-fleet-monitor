@@ -226,6 +226,8 @@ struct SessionDetails: Decodable, Hashable {
     var contextMax: Double?
     var tokens: Tokens?
     var costUsd: Double?
+    /// reported or estimate. A cost with no source is an estimate.
+    var costSource: String?
     var review: Review?
 
     struct PlanStep: Decodable, Hashable {
@@ -282,7 +284,7 @@ struct SessionDetails: Decodable, Hashable {
 
     private enum Keys: String, CodingKey {
         case task, plan, activity, worktree, provider, runtimeMode, fastMode, contextUsed, contextMax, tokens, costUsd,
-             review
+             costSource, review
     }
 
     init(from decoder: Decoder) throws {
@@ -298,6 +300,7 @@ struct SessionDetails: Decodable, Hashable {
         contextMax = try? c.decodeIfPresent(Double.self, forKey: .contextMax)
         tokens = try? c.decodeIfPresent(Tokens.self, forKey: .tokens)
         costUsd = try? c.decodeIfPresent(Double.self, forKey: .costUsd)
+        costSource = try? c.decodeIfPresent(String.self, forKey: .costSource)
         review = try? c.decodeIfPresent(Review.self, forKey: .review)
     }
 }

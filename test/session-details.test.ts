@@ -43,7 +43,8 @@ function details(overrides: Record<string, unknown> = {}): Record<string, unknow
     contextUsed: 81_000,
     contextMax: 200_000,
     tokens: { input: 1200, output: 3400, cacheRead: 560_000, cacheWrite: 12_000 },
-    costUsd: null,
+    costUsd: 4.871,
+    costSource: "estimate",
     review: {
       round: 1,
       rounds: 5,
@@ -73,7 +74,8 @@ describe("session details", () => {
       runtimeMode: "full-access",
       contextUsed: 81_000,
       tokens: { input: 1200, output: 3400, cacheRead: 560_000, cacheWrite: 12_000 },
-      costUsd: null,
+      costUsd: 4.87,
+      costSource: "estimate",
       fastMode: null,
       review: { round: 1, rounds: 5, target: 9, blockers: null },
     });
@@ -103,10 +105,21 @@ describe("session details", () => {
       contextMax: null,
       tokens: null,
       costUsd: null,
+      costSource: null,
       review: null,
     });
     const empty = parseSessionsPayload({ sessions: [session({ details: details({ tokens: {} }) })] });
     expect(empty.sessions[0]?.details?.tokens).toBeNull();
+  });
+
+  it("labels a cost reported or estimate, and an unlabelled cost as an estimate", () => {
+    const parse = (patch: Record<string, unknown>) =>
+      parseSessionsPayload({ sessions: [session({ details: details(patch) })] }).sessions[0]?.details;
+    expect(parse({ costUsd: 1.5, costSource: "reported" })).toMatchObject({ costUsd: 1.5, costSource: "reported" });
+    expect(parse({ costUsd: 1.5, costSource: null })).toMatchObject({ costUsd: 1.5, costSource: "estimate" });
+    expect(parse({ costUsd: 0, costSource: undefined })).toMatchObject({ costUsd: 0, costSource: "estimate" });
+    expect(parse({ costUsd: null, costSource: "reported" })).toMatchObject({ costUsd: null, costSource: null });
+    expect(() => parse({ costUsd: 1, costSource: "guess" })).toThrow();
   });
 
   it("truncates long text and keeps the previous snapshot on a bad body", async () => {
