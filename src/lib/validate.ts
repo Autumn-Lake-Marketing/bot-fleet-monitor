@@ -6,8 +6,10 @@ import {
   INGEST_STATUSES,
   LEAF_GROUP,
   LIMITS,
+  ACTIVITY_KINDS,
   ATTENTION_REASONS,
   METER_STATES,
+  PLAN_STATES,
   POOL_GROUPS,
   REPORTED_SESSION_STATUSES,
   SESSION_TOOLS,
@@ -23,7 +25,15 @@ import {
   type MoneyValue,
   type PoolGroup,
   type ReportedSessionStatus,
+  type ActivityKind,
+  type PlanState,
+  type SessionActivity,
   type SessionCi,
+  type SessionDetails,
+  type SessionPlanStep,
+  type SessionReview,
+  type SessionReviewScore,
+  type SessionTokens,
   type SessionHelper,
   type SessionTool,
   type UsageAccount,
@@ -223,7 +233,28 @@ const SESSION_FIELDS = [
   "alive",
   "lastSeenAt",
   "attentionReason",
+  "details",
 ] as const;
+
+const DETAIL_FIELDS = [
+  "task",
+  "plan",
+  "activity",
+  "worktree",
+  "provider",
+  "runtimeMode",
+  "fastMode",
+  "contextUsed",
+  "contextMax",
+  "tokens",
+  "costUsd",
+  "review",
+] as const;
+const PLAN_FIELDS = ["text", "state"] as const;
+const ACTIVITY_FIELDS = ["at", "kind", "text", "tool"] as const;
+const TOKEN_FIELDS = ["input", "output", "cacheRead", "cacheWrite"] as const;
+const REVIEW_FIELDS = ["round", "rounds", "target", "status", "verdict", "scores", "blockers"] as const;
+const SCORE_FIELDS = ["name", "score", "round", "status"] as const;
 
 const HELPER_FIELDS = ["name", "status", "step", "steps", "runtimeSec", "account", "round", "rounds"] as const;
 const CI_FIELDS = ["state", "url"] as const;
@@ -450,6 +481,134 @@ function parseCi(value: unknown): SessionCi | null {
   return { state, url: optionalHttps(obj, "url") };
 }
 
+// ---------------------------------------------------------------- session details
+// Optional. Every field may be missing or null ("n/a" in the app). Text follows the same
+// credential rule as the rest of the snapshot: a credential-shaped value is 400 secret_rejected.
+
+function detailObject(value: unknown, what: string, allowed: readonly string[]): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw bad(`"${what}" must be an object`);
+  const obj = value as Record<string, unknown>;
+  onlyFields(obj, allowed, what);
+  return obj;
+}
+
+function detailArray(value: unknown, what: string, max: number): unknown[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw bad(`"${what}" must be an array`);
+  if (value.length > max) throw bad(`At most ${max} items in "${what}"`);
+  return value;
+}
+
+/** A non-negative number (token counts, dollars), rounded. Null when missing. */
+function optionalAmount(obj: Record<string, unknown>, key: string, max: number, digits = 0): number | null {
+  const value = obj[key];
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > max) {
+    throw bad(`"${key}" must be a number from 0 to ${max}`);
+  }
+  const scale = 10 ** digits;
+  return Math.round(value * scale) / scale;
+}
+
+function oneOf<T extends string>(value: unknown, key: string, allowed: readonly T[]): T {
+  if (typeof value !== "string" || !(allowed as readonly string[]).includes(value)) {
+    throw bad(`"${key}" must be one of: ${allowed.join(", ")}`);
+  }
+  return value as T;
+}
+
+function requiredLine(obj: Record<string, unknown>, key: string, max: number): string {
+  const text = publicLine(requireString(obj, key), max, key);
+  if (text.length === 0) throw bad(`"${key}" must not be empty`);
+  return text;
+}
+
+function parsePlanStep(raw: unknown, index: number): SessionPlanStep {
+  const obj = detailObject(raw, `plan[${index}]`, PLAN_FIELDS);
+  return {
+    text: requiredLine(obj, "text", LIMITS.detailPlanChars),
+    state: oneOf<PlanState>(obj.state, "state", PLAN_STATES),
+  };
+}
+
+function parseActivity(raw: unknown, index: number): SessionActivity {
+  const obj = detailObject(raw, `activity[${index}]`, ACTIVITY_FIELDS);
+  return {
+    at: timestamp(obj.at, "at", false),
+    kind: oneOf<ActivityKind>(obj.kind, "kind", ACTIVITY_KINDS),
+    text: requiredLine(obj, "text", LIMITS.detailActivityChars),
+    tool: optionalText(obj, "tool", LIMITS.detailToolChars),
+  };
+}
+
+function parseTokens(value: unknown): SessionTokens | null {
+  if (value === undefined || value === null) return null;
+  const obj = detailObject(value, "tokens", TOKEN_FIELDS);
+  const max = 1_000_000_000_000;
+  const tokens = {
+    input: optionalAmount(obj, "input", max),
+    output: optionalAmount(obj, "output", max),
+    cacheRead: optionalAmount(obj, "cacheRead", max),
+    cacheWrite: optionalAmount(obj, "cacheWrite", max),
+  };
+  return Object.values(tokens).every((v) => v === null) ? null : tokens;
+}
+
+function parseScore(raw: unknown, index: number): SessionReviewScore {
+  const obj = detailObject(raw, `scores[${index}]`, SCORE_FIELDS);
+  return {
+    name: requiredLine(obj, "name", LIMITS.nameChars),
+    score: optionalAmount(obj, "score", 100, 1),
+    round: optionalCount(obj, "round", 100),
+    status: optionalText(obj, "status", LIMITS.detailShortChars),
+  };
+}
+
+function parseReview(value: unknown): SessionReview | null {
+  if (value === undefined || value === null) return null;
+  const obj = detailObject(value, "review", REVIEW_FIELDS);
+  let blockers: string[] | null = null;
+  if (obj.blockers !== undefined && obj.blockers !== null) {
+    blockers = detailArray(obj.blockers, "blockers", LIMITS.detailBlockers).map((item, index) => {
+      if (typeof item !== "string") throw bad(`blockers[${index}] must be a string`);
+      const text = publicLine(item, LIMITS.detailBlockerChars, "blockers");
+      if (text.length === 0) throw bad(`blockers[${index}] must not be empty`);
+      return text;
+    });
+  }
+  return {
+    round: optionalCount(obj, "round", 100),
+    rounds: optionalCount(obj, "rounds", 100),
+    target: optionalAmount(obj, "target", 100, 1),
+    status: optionalText(obj, "status", LIMITS.detailShortChars),
+    verdict: optionalText(obj, "verdict", LIMITS.detailShortChars),
+    scores: detailArray(obj.scores, "scores", LIMITS.detailReviewers).map((item, index) => parseScore(item, index)),
+    blockers,
+  };
+}
+
+/** Undefined when the collector sent no details (older collector, or the flag is off). */
+function parseDetails(value: unknown): SessionDetails | undefined {
+  if (value === undefined || value === null) return undefined;
+  const obj = detailObject(value, "details", DETAIL_FIELDS);
+  return {
+    task: optionalText(obj, "task", LIMITS.detailTaskChars),
+    plan: detailArray(obj.plan, "plan", LIMITS.detailPlanSteps).map((item, index) => parsePlanStep(item, index)),
+    activity: detailArray(obj.activity, "activity", LIMITS.detailActivityItems).map((item, index) =>
+      parseActivity(item, index),
+    ),
+    worktree: optionalText(obj, "worktree", LIMITS.sessionFieldChars),
+    provider: optionalText(obj, "provider", LIMITS.detailShortChars),
+    runtimeMode: optionalText(obj, "runtimeMode", LIMITS.detailShortChars),
+    fastMode: flag(obj.fastMode, "fastMode", false),
+    contextUsed: optionalAmount(obj, "contextUsed", 100_000_000),
+    contextMax: optionalAmount(obj, "contextMax", 100_000_000),
+    tokens: parseTokens(obj.tokens),
+    costUsd: optionalAmount(obj, "costUsd", 1_000_000, 2),
+    review: parseReview(obj.review),
+  };
+}
+
 function parseSession(raw: unknown, index: number): CodingSession {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     throw bad(`sessions[${index}] must be an object`);
@@ -488,6 +647,7 @@ function parseSession(raw: unknown, index: number): CodingSession {
     }
     attentionReason = reason as AttentionReason;
   }
+  const details = parseDetails(obj.details);
   return {
     id,
     tool,
@@ -513,6 +673,7 @@ function parseSession(raw: unknown, index: number): CodingSession {
     alive,
     lastSeenAt,
     attentionReason,
+    ...(details ? { details } : {}),
   };
 }
 
