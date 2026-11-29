@@ -431,7 +431,7 @@ private struct MonitorSessionRow: View {
     private var live: Bool { Sessions.isLive(session) }
     private var active: Bool { Sessions.isActive(session) }
 
-    /// A click opens the details panel. The PR and agent links move to the panel and the context menu.
+    /// A click opens the details panel (which has the PR and agent links); the right-click menu has them too.
     var body: some View {
         Button(action: open) { content }
             .buttonStyle(PlainRowButtonStyle())

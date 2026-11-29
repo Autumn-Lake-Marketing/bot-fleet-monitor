@@ -79,6 +79,7 @@ jobs:
           grep -Fx 'DFIELD Code | PR | PR #52 | https://github.com/example/site/pull/52' shots/details.log
           grep -Fx 'DFIELD Code | CI | passing | https://github.com/example/site/pull/52/checks' shots/details.log
           grep -Fx 'DFIELD Code | Worktree | site-feat-pricing-page-wt' shots/details.log
+          grep -Fx 'DFIELD Code | Agent | n/a' shots/details.log
           grep -Fx 'DFIELD Runtime | Model | claude-sonnet' shots/details.log
           grep -Fx 'DFIELD Runtime | Effort | high' shots/details.log
           grep -Fx 'DFIELD Runtime | Account | Main Claude' shots/details.log

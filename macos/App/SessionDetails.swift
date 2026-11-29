@@ -12,6 +12,8 @@ struct DetailField: Hashable {
 /// a value the feed does not carry is nil ("n/a").
 enum DetailRules {
     static let na = "n/a"
+    /// Numbers read the same on every Mac (Fmt pins clocks the same way).
+    private static let posix = Locale(identifier: "en_US_POSIX")
 
     static func task(_ s: CodingSession) -> String? { s.details?.task }
 
@@ -20,6 +22,10 @@ enum DetailRules {
     /// "3 of 7 done", or the session's own step count when the feed has no step list.
     static func planMeta(_ s: CodingSession) -> String? {
         let steps = plan(s)
+        // The collector caps the list at 30 steps; the session's own count is then the whole plan.
+        if let total = s.steps, let done = s.step, total > steps.count, !steps.isEmpty {
+            return "\(done) of \(total) done · \(steps.count) shown"
+        }
         if !steps.isEmpty { return "\(steps.filter { $0.state == "done" }.count) of \(steps.count) done" }
         if let step = s.step, let total = s.steps, total > 0 { return "step \(step) of \(total)" }
         return nil
@@ -38,6 +44,8 @@ enum DetailRules {
             DetailField(label: "Worktree", value: s.details?.worktree),
             DetailField(label: "PR", value: pr.map(prLabel), link: pr),
             ci,
+            DetailField(label: "Agent", value: Sessions.safeURL(s.agentUrl).map { $0.host ?? "link" },
+                        link: Sessions.safeURL(s.agentUrl)),
         ]
     }
 
@@ -70,7 +78,7 @@ enum DetailRules {
     /// n/a only when there is no number at all.
     static func costText(_ d: SessionDetails?) -> String? {
         guard let usd = d?.costUsd else { return nil }
-        return String(format: "$%.2f", usd) + (d?.costSource == "reported" ? " · reported" : " · est.")
+        return String(format: "$%.2f", locale: posix, usd) + (d?.costSource == "reported" ? " · reported" : " · est.")
     }
 
     static func review(_ s: CodingSession) -> [DetailField] {
@@ -109,7 +117,7 @@ enum DetailRules {
 
     /// "9", "9.5".
     static func score(_ v: Double) -> String {
-        v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
+        v == v.rounded() ? String(Int(v)) : String(format: "%.1f", locale: posix, v)
     }
 
     /// "81k of 200k (41%)", or just the used part when the window size is unknown.
@@ -138,7 +146,7 @@ enum DetailRules {
     }
 
     private static func trim(_ v: Double) -> String {
-        v >= 100 ? String(Int(v.rounded())) : String(format: "%.1f", v).replacingOccurrences(of: ".0", with: "")
+        v >= 100 ? String(Int(v.rounded())) : String(format: "%.1f", locale: posix, v).replacingOccurrences(of: ".0", with: "")
     }
 
     /// "PR #48", or the link's last path part.
@@ -156,7 +164,7 @@ enum DetailRules {
         for step in plan(s) { lines.append("  DSTEP \(step.state) | \(step.text)") }
         lines.append("DACTIVITY \(activity(s).count)")
         for item in activity(s) {
-            lines.append("  DACT \(item.at.map { Fmt.clock($0) } ?? na) | \(item.kind) | \(item.tool ?? "-") | \(item.text)")
+            lines.append("  DACT \(item.at.map { Fmt.pastClock($0, now: now) } ?? na) | \(item.kind) | \(item.tool ?? "-") | \(item.text)")
         }
         let sections: [(String, [DetailField])] = [("Code", code(s)), ("Runtime", runtime(s)), ("Cost", cost(s)),
                                                    ("Review", review(s)), ("Timing", timing(s, owner: owner, now: now))]
@@ -179,7 +187,6 @@ struct SessionDetailsPanel: View {
     let owner: String
     let now: Double
     let close: () -> Void
-    @Environment(\.widthClass) private var width
 
     var body: some View {
         VStack(spacing: 0) {
@@ -401,7 +408,7 @@ private struct ActivityRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(item.at.map { Fmt.pastClock($0, now: now) } ?? DetailRules.na).font(Theme.F.caption).monospacedDigit()
-                .foregroundStyle(Theme.text3).frame(width: 62, alignment: .leading).lineLimit(1)
+                .foregroundStyle(Theme.text3).lineLimit(1).fixedSize().frame(minWidth: 62, alignment: .leading)
             Image(systemName: icon).font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(item.kind == "error" ? Theme.fg(.red) : Theme.text3).frame(width: 12)
             VStack(alignment: .leading, spacing: 0) {
