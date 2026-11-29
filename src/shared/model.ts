@@ -119,7 +119,7 @@ export const ATTENTION_REASONS = ["paused_limit", "stalled", "pr_ready"] as cons
 export type AttentionReason = (typeof ATTENTION_REASONS)[number];
 
 /** Plan step state in a session's details. */
-export const PLAN_STATES = ["done", "current", "pending"] as const;
+export const PLAN_STATES = ["done", "current", "pending", "failed"] as const;
 export type PlanState = (typeof PLAN_STATES)[number];
 
 /** One line of a session's recent activity. */

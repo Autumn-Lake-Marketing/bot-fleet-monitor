@@ -29,6 +29,7 @@ function details(overrides: Record<string, unknown> = {}): Record<string, unknow
       { text: "Worker: validate details", state: "done" },
       { text: "Mac app: details panel", state: "current" },
       { text: "Screenshots", state: "pending" },
+      { text: "Old approach", state: "failed" },
     ],
     activity: [
       { at: Date.now(), kind: "tool", text: "Run the Worker tests", tool: "Bash" },
@@ -76,7 +77,7 @@ describe("session details", () => {
       fastMode: null,
       review: { round: 1, rounds: 5, target: 9, blockers: null },
     });
-    expect(got?.plan.map((step) => step.state)).toEqual(["done", "current", "pending"]);
+    expect(got?.plan.map((step) => step.state)).toEqual(["done", "current", "pending", "failed"]);
     expect(got?.activity[2]).toMatchObject({ at: null, kind: "error", tool: "Edit" });
   });
 

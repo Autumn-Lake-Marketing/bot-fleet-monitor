@@ -581,7 +581,7 @@ function parseReview(value: unknown): SessionReview | null {
     rounds: optionalCount(obj, "rounds", 100),
     target: optionalAmount(obj, "target", 100, 1),
     status: optionalText(obj, "status", LIMITS.detailShortChars),
-    verdict: optionalText(obj, "verdict", LIMITS.detailShortChars),
+    verdict: optionalText(obj, "verdict", LIMITS.detailTaskChars),
     scores: detailArray(obj.scores, "scores", LIMITS.detailReviewers).map((item, index) => parseScore(item, index)),
     blockers,
   };

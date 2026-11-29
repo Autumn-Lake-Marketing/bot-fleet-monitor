@@ -135,7 +135,7 @@ estimate. The app shows "n/a" for a missing field.
 | Field | Rule |
 | --- | --- |
 | `task` | A redacted summary of the task, truncated to 280 characters. Never the raw prompt. |
-| `plan` | At most 30 `{text, state}`. `text` is truncated to 120. `state` is `done`, `current` or `pending`. |
+| `plan` | At most 30 `{text, state}`. `text` is truncated to 120. `state` is `done`, `current`, `pending` or `failed`. |
 | `activity` | At most 20 one-line summaries, newest first: `{at, kind, text, tool}`. `kind` is `message`, `tool` or `error`. `text` is truncated to 160 and must not be empty. `at` is a timestamp or null. `tool` is truncated to 40. |
 | `worktree` | Folder name only (no path), truncated to 80. |
 | `provider`, `runtimeMode` | Short text, truncated to 40 (`claude`, `codex`; `full-access`, `bypassPermissions`, …). |
@@ -143,7 +143,7 @@ estimate. The app shows "n/a" for a missing field.
 | `contextUsed`, `contextMax` | Tokens, 0–100,000,000, or null. |
 | `tokens` | `{input, output, cacheRead, cacheWrite}`, each 0–10^12 or null. All null is stored as `null`. |
 | `costUsd` | Dollars, 0–1,000,000, or null. Send only a cost the tool itself reported, never a price-table estimate. |
-| `review` | `{round, rounds, target, status, verdict, scores, blockers}`. `scores` is at most 12 `{name, score (0–100), round, status}`. `blockers` is at most 10 lines of up to 160 characters, or `null` when they are not tracked (not the same as `[]`, which means none). |
+| `review` | `{round, rounds, target, status, verdict, scores, blockers}`. `verdict` is truncated to 280. `scores` is at most 12 `{name, score (0–100), round, status}`. `blockers` is at most 10 lines of up to 160 characters, or `null` when they are not tracked (not the same as `[]`, which means none). |
 
 Unknown fields inside `details` are `400`. The credential rule below applies to every text
 field in it. The 256 KB body cap covers the details too, so the collector caps and drops the
