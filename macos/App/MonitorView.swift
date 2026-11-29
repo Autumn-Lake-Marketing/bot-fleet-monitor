@@ -15,6 +15,36 @@ struct MonitorView: View {
     private var pad: CGFloat { narrow ? 12 : 18 }
 
     var body: some View {
+        content
+            .overlay { detailsOverlay }
+            .animation(.easeOut(duration: 0.18), value: model.detailSessionId)
+    }
+
+    /// The open session, read from the latest poll so the panel refreshes with the window.
+    private var detailSession: CodingSession? {
+        guard let id = model.detailSessionId else { return nil }
+        return state.sessions.first { $0.id == id }
+    }
+
+    /// Side panel on the right over a light scrim; the whole width in a narrow window. A click on
+    /// the scrim, the close button or Escape closes it.
+    @ViewBuilder private var detailsOverlay: some View {
+        if let session = detailSession {
+            ZStack(alignment: .trailing) {
+                Color.black.opacity(0.14)
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.detailSessionId = nil }
+                    .accessibilityHidden(true)
+                SessionDetailsPanel(session: session, owner: d.ownerName(of: session), now: d.now) {
+                    model.detailSessionId = nil
+                }
+                .frame(maxWidth: narrow ? .infinity : 480, maxHeight: .infinity)
+                .transition(.move(edge: .trailing))
+            }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         let cards = MonitorRules.accounts(state, now: d.now)
         let sessions = MonitorRules.sessions(d)
         let bots = MonitorRules.recentBots(d)
@@ -62,7 +92,9 @@ struct MonitorView: View {
                 ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
                     if index > 0 { Rectangle().fill(Theme.line).frame(height: 1) }
                     MonitorSessionRow(session: session, owner: MonitorRules.shortName(d.ownerName(of: session)),
-                                      now: d.now)
+                                      now: d.now, selected: model.detailSessionId == session.id) {
+                        model.detailSessionId = session.id
+                    }
                     ForEach(Array(MonitorRules.helperRows(session).enumerated()), id: \.offset) { _, helper in
                         HelperRow(helper: helper)
                     }
@@ -392,20 +424,28 @@ private struct MonitorSessionRow: View {
     let session: CodingSession
     let owner: String
     let now: Double
+    var selected = false
+    let open: () -> Void
     @Environment(\.widthClass) private var width
 
     private var live: Bool { Sessions.isLive(session) }
     private var active: Bool { Sessions.isActive(session) }
-    private var link: URL? { Sessions.safeURL(session.prUrl) ?? Sessions.safeURL(session.agentUrl) }
 
+    /// A click opens the details panel. The PR and agent links move to the panel and the context menu.
     var body: some View {
-        if let link {
-            Button { NSWorkspace.shared.open(link) } label: { content }
-                .buttonStyle(PlainRowButtonStyle())
-                .help("\(tooltip)\nClick to open \(link.host ?? "link")")
-        } else {
-            content.help(tooltip)
-        }
+        Button(action: open) { content }
+            .buttonStyle(PlainRowButtonStyle())
+            .help("\(tooltip)\nClick for details")
+            .accessibilityHint("Shows the session's details")
+            .contextMenu {
+                Button("Show details", action: open)
+                if let pr = Sessions.safeURL(session.prUrl) {
+                    Button("Open \(DetailRules.prLabel(pr))") { NSWorkspace.shared.open(pr) }
+                }
+                if let agent = Sessions.safeURL(session.agentUrl) {
+                    Button("Open agent") { NSWorkspace.shared.open(agent) }
+                }
+            }
     }
 
     private var content: some View {
@@ -434,7 +474,7 @@ private struct MonitorSessionRow: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(live ? Theme.tint(.green).opacity(0.45) : Color.clear)
+        .background(selected ? Theme.tint(.indigo) : live ? Theme.tint(.green).opacity(0.45) : Color.clear)
         .contentShape(Rectangle())
     }
 

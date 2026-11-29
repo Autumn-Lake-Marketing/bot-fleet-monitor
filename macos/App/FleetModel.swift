@@ -104,6 +104,8 @@ final class FleetModel: ObservableObject {
     @Published var focusKey: String?
     /// The Save for later toast, cleared after about 6 seconds.
     @Published var toast: SaveToast?
+    /// The coding session whose details panel is open on Monitor. Nil: closed.
+    @Published var detailSessionId: String?
     /// Changes sent but not yet answered, per `account:id`. Re-applied to every read until Fleet
     /// answers, so a poll in between never flips the bot back.
     private struct PendingSave {

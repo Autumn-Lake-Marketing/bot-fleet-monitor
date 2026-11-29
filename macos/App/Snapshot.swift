@@ -3,7 +3,8 @@ import SwiftUI
 
 /// CI preview, same idea as Session Monitor's:
 /// `<app> --snapshot state.json out.png [tab=monitor|focus|board|feed|later] [width=1440] [height=900]
-///  [dark] [state=offline] [filter=all|work|leaf] [part=grok] [nodata] [toast=saved] [usage=switch]`
+///  [dark] [state=offline] [filter=all|work|leaf] [part=grok] [nodata] [toast=saved] [usage=switch]
+///  [details=<session id>]`
 /// renders the real window from a saved GET /api/v1/state reply, prints what it decoded, and exits.
 /// The clock is frozen at the sample's `now`, so ages are the same on every run. No network.
 @MainActor
@@ -40,6 +41,16 @@ enum Snapshot {
         let problem: FetchProblem? = option("state") == "offline" ? .offline("Can't reach the dashboard URL.") : nil
         let model = FleetModel(preview: state, tab: tab, filter: filter, problem: problem)
         report(state, model: model)
+        // `details=<session id>`: open that session's details panel (Monitor), as a click would.
+        if let id = option("details") {
+            guard let session = state.sessions.first(where: { $0.id == id }) else {
+                print("no session \(id)")
+                return false
+            }
+            model.detailSessionId = id
+            let d = FleetDerived(state: state, filter: filter, now: state.now)
+            for line in DetailRules.report(session, owner: d.ownerName(of: session), now: state.now) { print(line) }
+        }
         // `toast=saved`: press Later on the first bot that needs Avi (no network in previews).
         if option("toast") == "saved" {
             let d = FleetDerived(state: state, filter: filter, now: state.now)
