@@ -58,8 +58,11 @@ final class FleetModel: ObservableObject {
     private var loop: Task<Void, Never>?
     private var generation = 0
     private var observers: [NSObjectProtocol] = []
-    private var primed = UserDefaults.standard.bool(forKey: "botfleet.attentionPrimed")
-    private var seen: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "botfleet.attentionSeen") ?? [])
+    private var primed = UserDefaults.standard.bool(forKey: "botfleet.needsPrimed")
+    /// Dismissed Needs you reports (`dismissKey` → when, server ms). Kept in UserDefaults, pruned on each read.
+    @Published private(set) var dismissed: [String: Double] =
+        (UserDefaults.standard.dictionary(forKey: "botfleet.dismissedNeeds") as? [String: Double]) ?? [:]
+    private var seen: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "botfleet.needsSeen") ?? [])
 
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -93,6 +96,7 @@ final class FleetModel: ObservableObject {
         self.problem = problem
         httpStatus = 200
         fixedNow = preview.now
+        dismissed = [:]
         lastSuccess = Fmt.date(preview.now - (problem == nil ? 8_000 : 6 * 60_000))
     }
 
@@ -102,7 +106,12 @@ final class FleetModel: ObservableObject {
     var needsSetup: Bool { !configured }
     var reachable: Bool { problem == nil && state != nil }
     /// Bots on either account waiting on Avi's answer. The strip, menu bar and notifications use it.
-    var items: [NeedsYouItem] { NeedsYou.list(state?.bots ?? []) }
+    /// Dismissed reports are left out of all of them.
+    var items: [NeedsYouItem] { NeedsYou.visible(allItems, dismissed: dismissed) }
+    /// Everything waiting, dismissed or not.
+    var allItems: [NeedsYouItem] { NeedsYou.list(state?.bots ?? []) }
+    /// Waiting reports Avi dismissed, for "Show again".
+    var dismissedCount: Int { allItems.count - items.count }
     var badge: String { NeedsYou.badge(items, reachable: reachable) }
 
     var status: String {
@@ -161,7 +170,9 @@ final class FleetModel: ObservableObject {
             let fresh = reply
             httpStatus = code
             skewMs = fresh.now - Date().timeIntervalSince1970 * 1000
-            noteNewItems(NeedsYou.list(fresh.bots))
+            let waiting = NeedsYou.list(fresh.bots)
+            setDismissed(NeedsYou.prune(dismissed, current: waiting, now: fresh.now))
+            noteNewItems(NeedsYou.visible(waiting, dismissed: dismissed), all: waiting)
             state = fresh
             problem = nil
             lastSuccess = Fmt.date(fresh.now)
@@ -259,18 +270,38 @@ final class FleetModel: ObservableObject {
         httpStatus = nil
         primed = false
         seen = []
-        UserDefaults.standard.set(false, forKey: "botfleet.attentionPrimed")
-        UserDefaults.standard.removeObject(forKey: "botfleet.attentionSeen")
+        setDismissed([:])
+        UserDefaults.standard.set(false, forKey: "botfleet.needsPrimed")
+        UserDefaults.standard.removeObject(forKey: "botfleet.needsSeen")
+    }
+
+    /// The row's X: hide this waiting_user report until the bot reports a new one.
+    func dismiss(_ item: NeedsYouItem) {
+        var next = dismissed
+        next[item.dismissKey] = now
+        setDismissed(next)
+    }
+
+    /// "Show again": bring back every dismissed report.
+    func restoreDismissed() { setDismissed([:]) }
+
+    private func setDismissed(_ next: [String: Double]) {
+        guard next != dismissed else { return }
+        dismissed = next
+        if fixedNow != nil { return } // snapshots never touch UserDefaults
+        if next.isEmpty { UserDefaults.standard.removeObject(forKey: "botfleet.dismissedNeeds") }
+        else { UserDefaults.standard.set(next, forKey: "botfleet.dismissedNeeds") }
     }
 
     /// A notification when a bot newly starts waiting on Avi. The first good read is a baseline.
-    private func noteNewItems(_ next: [NeedsYouItem]) {
-        let ids = Set(next.map(\.key))
+    /// `all` (dismissed included) becomes the baseline, so "Show again" never rings for an old report.
+    private func noteNewItems(_ next: [NeedsYouItem], all: [NeedsYouItem]) {
+        let ids = Set(all.map(\.dismissKey))
         defer {
             seen = ids
             primed = true
-            UserDefaults.standard.set(Array(ids), forKey: "botfleet.attentionSeen")
-            UserDefaults.standard.set(true, forKey: "botfleet.attentionPrimed")
+            UserDefaults.standard.set(Array(ids), forKey: "botfleet.needsSeen")
+            UserDefaults.standard.set(true, forKey: "botfleet.needsPrimed")
         }
         let fresh = NeedsYou.newcomers(next, seen: seen, primed: primed)
         guard !fresh.isEmpty else { return }
