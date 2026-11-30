@@ -73,7 +73,7 @@ Who does it:
 
 | Side | Bot | `account` | Key file (`BOT_FLEET_KEY_FILE`) | Roster |
 | --- | --- | --- | --- | --- |
-| Avi's Work | Session Monitor, on this box | `work` | `/workspace/bot-fleet-monitor-secrets/ingest-key-work` | `docs/roster-seed.json` |
+| Avi's Work | Session Monitor, on this box | `work` | `$SECRETS_DIR/ingest-key-work` | `docs/roster-seed.json` |
 | Admin | Leaf bot, on its own machine | `leaf` | that machine's copy of `ingest-key-leaf` | `--roster` with the Admin bots (they are not in the seed) |
 
 The key file is a path; the pusher reads it and never prints it. Never paste a key into a

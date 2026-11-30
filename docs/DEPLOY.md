@@ -11,13 +11,14 @@ that deploy. Before that deploy, put the two new secrets below or Wrangler will 
 (`secrets.required` in `wrangler.jsonc`). Data stays in the same Durable Object; the new
 tables are created the first time the v2 worker starts. No new migration tag.
 
-The secrets already exist outside the repo in `/workspace/bot-fleet-monitor-secrets/`
+`$SECRETS_DIR` below is a private folder outside the repo, on the machine that deploys.
+The secrets already exist there (`$SECRETS_DIR/`)
 (mode 700, files mode 600). See the `README.md` in that folder. Never commit or print them.
 To create them on another machine, or to rotate all of them (prints file names only):
 
 ```sh
-mkdir -m 700 -p /workspace/bot-fleet-monitor-secrets
-node scripts/gen-secrets.mjs --dir /workspace/bot-fleet-monitor-secrets   # add --force to rotate
+mkdir -m 700 -p $SECRETS_DIR
+node scripts/gen-secrets.mjs --dir $SECRETS_DIR   # add --force to rotate
 ```
 
 ## 1. Authenticate (pick one)
@@ -43,7 +44,7 @@ npm run check                          # lint, typecheck, tests, dry-run build
 file on stdin, so nothing is echoed:
 
 ```sh
-S=/workspace/bot-fleet-monitor-secrets
+S=$SECRETS_DIR
 npx wrangler secret put DASHBOARD_PASSWORD_HASH < "$S/dashboard-password.hash"
 npx wrangler secret put INGEST_KEY_WORK         < "$S/ingest-key-work"
 npx wrangler secret put INGEST_KEY_LEAF         < "$S/ingest-key-leaf"
@@ -70,7 +71,7 @@ refuses to start until it is set. Session Monitor (or Avi) creates it on the box
 from the file. The value never goes in chat, a PR, a commit or a log:
 
 ```sh
-S=/workspace/bot-fleet-monitor-secrets
+S=$SECRETS_DIR
 node scripts/gen-secrets.mjs --dir "$S" --only control-key   # prints the file name only
 npx wrangler secret put CONTROL_KEY < "$S/control-key"        # at deploy time, with Avi's OK
 ```
@@ -107,7 +108,7 @@ URL=$(cat "$S/ingest-url")
 curl -sS "$URL/healthz"                                     # → ok
 # One test report for Chief (work key). Shows on the dashboard as Idle · "Bot Fleet connected".
 BOT_FLEET_URL="$URL" BOT_FLEET_KEY="$(cat "$S/ingest-key-work")" \
-  BOT_FLEET_BOT_ID=b0642d5e-4aaf-41e7-9c15-637f06e15398 \
+  BOT_FLEET_BOT_ID=00000000-0000-4000-8000-000000000001 \
   bash docs/report.sh status idle "Bot Fleet connected"
 ```
 

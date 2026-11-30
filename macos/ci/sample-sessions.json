@@ -1,0 +1,420 @@
+{
+ "_comment": "SAMPLE DATA for CI snapshots. Invented sessions in the shape of the sessions dashboard's GET /api/sessions; no real names, paths or links.",
+ "generated_at": "2026-11-25T10:49:00.000Z",
+ "received_at": "2026-11-25T10:49:00.000Z",
+ "server_time": "2026-11-25T10:49:12.000Z",
+ "active": 3,
+ "attention": 1,
+ "main": [
+  {
+   "id": "sample-run-garden",
+   "name": "[Garden Planner] Seed calendar + reminders",
+   "owner": "Garden Planner PM",
+   "status": "running",
+   "source": "t3code",
+   "account": "claudeMax",
+   "machine": "Sample box",
+   "model": "claude-opus-5-5",
+   "effort": "xhigh",
+   "folder": "garden-planner",
+   "branch": "feat/seed-calendar",
+   "start_time": "2026-11-25T10:27:12.000Z",
+   "last_activity": "2026-11-25T10:48:12.000Z",
+   "runtime_sec": 1320,
+   "current_step": "Writing the reminders migration and its row-level tests before the API routes.",
+   "plan": {
+    "source": "from task",
+    "done": 2,
+    "total": 5,
+    "items": [
+     {
+      "content": "Schema",
+      "status": "completed",
+      "activeForm": null
+     },
+     {
+      "content": "Row-level security",
+      "status": "completed",
+      "activeForm": null
+     },
+     {
+      "content": "Reminder API",
+      "status": "in_progress",
+      "activeForm": "Building the reminder API"
+     },
+     {
+      "content": "Calendar UI",
+      "status": "pending",
+      "activeForm": null
+     },
+     {
+      "content": "Review stack",
+      "status": "pending",
+      "activeForm": null
+     }
+    ]
+   },
+   "tokens": {
+    "input": 180000,
+    "output": 42000,
+    "cache_read": 950000,
+    "cache_write": 60000
+   },
+   "cost_usd": 4.1,
+   "usage_live": true,
+   "tool_calls": 63,
+   "recent_messages": [
+    {
+     "ts": "2026-11-25T10:46:12.000Z",
+     "text": "Migration written; adding the RLS tests next."
+    }
+   ],
+   "recent_actions": [
+    {
+     "ts": "2026-11-25T10:47:12.000Z",
+     "what": "Ran the test suite",
+     "ok": true
+    },
+    {
+     "ts": "2026-11-25T10:48:12.000Z",
+     "what": "Edited reminders.sql",
+     "ok": true
+    }
+   ],
+   "errors": [],
+   "error_count": 0
+  },
+  {
+   "id": "sample-run-invoice",
+   "name": "Invoice Demo · phase 2 intake",
+   "owner": "Invoice Demo PM",
+   "status": "in_review",
+   "source": "t3code",
+   "account": "claudeMax",
+   "model": "claude-opus-5-5",
+   "effort": "xhigh",
+   "folder": "invoice-demo",
+   "branch": "feat/intake",
+   "start_time": "2026-11-25T09:45:12.000Z",
+   "last_activity": "2026-11-25T10:47:12.000Z",
+   "runtime_sec": 3840,
+   "current_step": "Review stack round 2 of 5.",
+   "plan": {
+    "source": "from task",
+    "done": 2,
+    "total": 3,
+    "items": [
+     {
+      "content": "Intake form",
+      "status": "completed",
+      "activeForm": null
+     },
+     {
+      "content": "Validation",
+      "status": "completed",
+      "activeForm": null
+     },
+     {
+      "content": "Review stack",
+      "status": "in_progress",
+      "activeForm": "Running the review stack"
+     }
+    ]
+   },
+   "tokens": {
+    "input": 420000,
+    "output": 88000,
+    "cache_read": 1800000,
+    "cache_write": 120000
+   },
+   "cost_usd": 7.8,
+   "tool_calls": 141,
+   "pr": 14,
+   "pr_url": "https://github.com/example/invoice-demo/pull/14",
+   "review": {
+    "round": 2,
+    "max": 5,
+    "target": 9,
+    "status": "running",
+    "running": 2,
+    "reviewers": [
+     {
+      "name": "Opus",
+      "account": "Admin",
+      "model": "claude-opus-5-5",
+      "status": "done",
+      "score": 8.6
+     },
+     {
+      "name": "Codex",
+      "model": "gpt-6.2-sol",
+      "status": "running"
+     },
+     {
+      "name": "Gemini Neon",
+      "model": "gemini-4-neon",
+      "status": "skipped",
+      "skipped": "low usage left"
+     },
+     {
+      "name": "Grok",
+      "model": "grok-4.7",
+      "status": "running"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sample-run-photos",
+   "name": "Photo Sorter · ultracode import",
+   "owner": "Photo Sorter PM",
+   "status": "running",
+   "source": "t3code",
+   "account": "claudeAdmin",
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "folder": "photo-sorter",
+   "start_time": "2026-11-25T10:08:12.000Z",
+   "last_activity": "2026-11-25T10:48:12.000Z",
+   "runtime_sec": 2460,
+   "current_step": "Merging the three import lanes.",
+   "tokens": {
+    "input": 250000,
+    "output": 61000,
+    "cache_read": 1200000,
+    "cache_write": 90000
+   },
+   "cost_usd": 5.25,
+   "usage_live": true,
+   "ultra": {
+    "main": {
+     "text": "Waiting for the EXIF lane, then merging.",
+     "at": "2026-11-25T10:48:12.000Z"
+    },
+    "counts": {
+     "running": 2,
+     "done": 1
+    },
+    "lanes": [
+     {
+      "title": "EXIF reader",
+      "kind": "subagent",
+      "status": "running",
+      "start": "2026-11-25T10:19:12.000Z",
+      "wave": 0
+     },
+     {
+      "title": "Thumbnail cache",
+      "kind": "workflow",
+      "status": "running",
+      "start": "2026-11-25T10:19:12.000Z",
+      "wave": 0,
+      "steps": [
+       {
+        "title": "Plan sizes",
+        "status": "done"
+       },
+       {
+        "title": "Write cache",
+        "status": "running"
+       },
+       {
+        "title": "Test eviction",
+        "status": "pending"
+       }
+      ]
+     },
+     {
+      "title": "Album importer",
+      "kind": "subagent",
+      "status": "done",
+      "start": "2026-11-25T10:11:12.000Z",
+      "end": "2026-11-25T10:18:12.000Z",
+      "wave": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "sample-run-links",
+   "name": "Link Demo · phase f",
+   "owner": "Link Demo PM",
+   "status": "finished",
+   "source": "t3code",
+   "account": "claudeMax",
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "folder": "link-demo",
+   "start_time": "2026-11-25T07:39:12.000Z",
+   "end_time": "2026-11-25T09:49:12.000Z",
+   "finished_at": "2026-11-25T09:49:12.000Z",
+   "runtime_sec": 7800,
+   "current_step": "PR open, CI green.",
+   "plan": {
+    "source": "from task",
+    "done": 3,
+    "total": 3,
+    "items": [
+     {
+      "content": "Short links",
+      "status": "completed",
+      "activeForm": null
+     },
+     {
+      "content": "Click stats",
+      "status": "completed",
+      "activeForm": null
+     },
+     {
+      "content": "Review stack",
+      "status": "completed",
+      "activeForm": null
+     }
+    ]
+   },
+   "tokens": {
+    "input": 300000,
+    "output": 70000,
+    "cache_read": 1400000,
+    "cache_write": 80000
+   },
+   "cost_usd": 6.4,
+   "pr": 6,
+   "pr_url": "https://github.com/example/link-demo/pull/6",
+   "review": {
+    "round": 1,
+    "max": 3,
+    "target": 9,
+    "status": "passed",
+    "verdict": "All reviewers at or above 9.",
+    "reviewers": [
+     {
+      "name": "Opus",
+      "account": "Main",
+      "status": "done",
+      "score": 9
+     },
+     {
+      "name": "Codex",
+      "status": "done",
+      "score": 9
+     },
+     {
+      "name": "Grok",
+      "status": "done",
+      "score": 9.2
+     }
+    ]
+   }
+  },
+  {
+   "id": "sample-run-recipes",
+   "name": "Recipe Box · import fix",
+   "owner": "Recipe Box PM",
+   "status": "stopped_early",
+   "source": "t3code",
+   "account": "codex",
+   "model": "gpt-6.2-sol",
+   "effort": "high",
+   "folder": "recipe-box",
+   "start_time": "2026-11-25T09:14:12.000Z",
+   "end_time": "2026-11-25T09:39:12.000Z",
+   "finished_at": "2026-11-25T09:39:12.000Z",
+   "runtime_sec": 1500,
+   "current_step": "Import test failed on a sample file.",
+   "attention": "stopped early: the session ended before the plan was done",
+   "suggested_fix": "Resume with: continue the import fix from step 2",
+   "plan": {
+    "source": "from task",
+    "done": 1,
+    "total": 3,
+    "items": [
+     {
+      "content": "Reproduce",
+      "status": "completed",
+      "activeForm": null
+     },
+     {
+      "content": "Fix parser",
+      "status": "in_progress",
+      "activeForm": "Fixing the parser"
+     },
+     {
+      "content": "Tests",
+      "status": "pending",
+      "activeForm": null
+     }
+    ]
+   }
+  }
+ ],
+ "recent": [
+  {
+   "id": "sample-run-weather",
+   "name": "Weather Widget · dark mode",
+   "owner": "Weather Widget PM",
+   "status": "finished",
+   "source": "t3code",
+   "account": "claudeMax",
+   "model": "claude-sonnet-5-5",
+   "effort": "high",
+   "start_time": "2026-11-24T08:49:12.000Z",
+   "end_time": "2026-11-24T09:49:12.000Z",
+   "finished_at": "2026-11-24T09:49:12.000Z",
+   "runtime_sec": 3600,
+   "tokens": {
+    "input": 90000,
+    "output": 20000,
+    "cache_read": 400000,
+    "cache_write": 30000
+   },
+   "cost_usd": 1.9,
+   "pr": 19,
+   "pr_url": "https://github.com/example/weather-widget/pull/19"
+  },
+  {
+   "id": "sample-run-notes",
+   "name": "Notes App · search",
+   "owner": "Notes App PM",
+   "status": "finished",
+   "source": "cursor-cloud",
+   "account": "cursor",
+   "model": "grok-4.7",
+   "start_time": "2026-11-23T08:49:12.000Z",
+   "end_time": "2026-11-23T09:49:12.000Z",
+   "finished_at": "2026-11-23T09:49:12.000Z",
+   "runtime_sec": 3300
+  },
+  {
+   "id": "sample-run-budget",
+   "name": "Budget Sheet · export",
+   "owner": "Budget Sheet PM",
+   "status": "failed",
+   "source": "t3code",
+   "account": "claudeAdmin",
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "start_time": "2026-11-22T10:49:12.000Z",
+   "end_time": "2026-11-22T11:19:12.000Z",
+   "finished_at": "2026-11-22T11:19:12.000Z",
+   "runtime_sec": 1800,
+   "attention": "The run failed on a missing test fixture."
+  }
+ ],
+ "hidden": [
+  {
+   "id": "sample-run-scratch",
+   "name": "Scratch experiment",
+   "owner": "Unassigned",
+   "status": "finished",
+   "source": "t3code",
+   "account": "claudeMax",
+   "model": "claude-haiku-5-5",
+   "start_time": "2026-11-25T05:49:12.000Z",
+   "end_time": "2026-11-25T06:49:12.000Z",
+   "finished_at": "2026-11-25T06:49:12.000Z",
+   "runtime_sec": 3600,
+   "dismissed_at": "2026-11-25T07:49:12.000Z"
+  }
+ ]
+}
