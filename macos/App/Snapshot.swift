@@ -3,7 +3,7 @@ import SwiftUI
 
 /// CI preview:
 /// `<app> --snapshot state.json out.png [sessions=sessions.json] [width=1440] [height=900] [dark]
-///  [state=offline] [needs=none] [sessions-state=unset|notoken|offline] [open=plan|none|all] [recent]`
+///  [state=offline|down] [needs=none] [sessions-state=unset|notoken|offline] [open=plan|none|all] [recent]`
 /// renders the real window from a saved GET /api/v1/state reply and a saved GET /api/sessions reply,
 /// prints what it decoded, and exits. Both clocks are frozen at the samples' times, so ages are the
 /// same on every run. No network, no Keychain. Every picture is stamped SAMPLE DATA.
@@ -47,8 +47,11 @@ enum Snapshot {
         }
         SClock.fixed = SFmt.date(doc?.server_time) ?? SFmt.date(doc?.received_at) ?? Fmt.date(state.now)
 
-        let problem: FetchProblem? = option("state") == "offline" ? .offline("Can't reach the dashboard URL.") : nil
+        // `state=offline`: last good data plus the banner. `state=down`: Fleet never answered since launch.
+        let down = option("state") == "down"
+        let problem: FetchProblem? = option("state") == "offline" || down ? .offline("Can't reach the dashboard URL.") : nil
         let model = FleetModel(preview: state, problem: problem)
+        if down { model.state = nil }
         var sessionProblem: SessionProblem?
         switch option("sessions-state") {
         case "unset": sessionProblem = .notConfigured; doc = nil
@@ -107,7 +110,7 @@ enum Snapshot {
 
     /// Text CI can assert on: Needs you, the menu bar, the accounts strip and the sessions.
     private static func report(_ state: FleetState, model: FleetModel, store: SessionStore) {
-        print("STATE version=\(state.version) bots=\(state.bots.count) accounts=\(state.accounts.count) grok=\(state.grok.count)")
+        print("STATE version=\(state.version) bots=\(state.bots.count) accounts=\(state.accounts.count) grok=\(state.grok.count) fleet=\(model.state == nil ? "down" : "up")")
         let items = model.items
         print("NEEDS count=\(items.count) | menu=\(model.badge) | \(model.status)")
         for item in items {

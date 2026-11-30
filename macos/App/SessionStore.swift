@@ -57,6 +57,8 @@ final class SessionStore: ObservableObject {
     @Published var toast: SessionToast?
     /// Optimistic dismiss (true) / restore (false) until the server agrees.
     @Published var pending: [String: Bool] = [:]
+    /// Sessions with a dismiss or restore POST still on the wire.
+    private var sending: Set<String> = []
 
     var visibility: Visibility = .front { didSet { if visibility == .front && oldValue != .front { poke() } } }
     private let tokenProvider: () -> String?
@@ -114,6 +116,9 @@ final class SessionStore: ObservableObject {
     /// Refresh now and restart the cadence.
     func poke() {
         guard !snapshot else { return }
+        // A read in flight belongs to the old loop: drop its reply so this one always runs.
+        generation += 1
+        loading = false
         loop?.cancel()
         loop = Task { [weak self] in
             while !Task.isCancelled {
@@ -126,7 +131,9 @@ final class SessionStore: ObservableObject {
     }
 
     func nextDelay() -> TimeInterval {
-        if let p = problem, p != .noToken, p != .notConfigured { return min(300, 15 * pow(2, Double(max(0, fails - 1)))) }
+        // No token: each try may ask macOS for Keychain access, so ask rarely (Refresh or Settings ask now).
+        if problem == .noToken { return 120 }
+        if let p = problem, p != .notConfigured { return min(300, 15 * pow(2, Double(max(0, fails - 1)))) }
         switch visibility {
         case .front: return 15
         case .background: return 60
@@ -136,6 +143,7 @@ final class SessionStore: ObservableObject {
     /// Settings changed the dashboard URL: forget the old dashboard's data and read the new one.
     func reset() {
         generation += 1
+        fails = 0
         doc = nil
         etag = nil
         token = nil
@@ -159,7 +167,9 @@ final class SessionStore: ObservableObject {
 
     func load(force: Bool = false) async {
         guard !snapshot else { return }
-        if loading { return }
+        // A forced read (after a dismiss) replaces one in flight instead of being dropped.
+        if loading && !force { return }
+        if force { generation += 1 }
         guard let base = baseProvider(), let url = SessionsURL.endpoint(base, "/api/sessions") else { fail(.notConfigured); return }
         guard let tok = token ?? tokenProvider() else { fail(.noToken); return }
         token = tok
@@ -191,7 +201,8 @@ final class SessionStore: ObservableObject {
                 for (id, want) in pending where d.hidden.contains(where: { $0.id == id }) != want { still[id] = want }
                 pending = still
                 succeed()
-            case 200, 401, 403:
+            // Vercel's protection answers a bad token with its sign-in page or a redirect (never followed).
+            case 200, 301, 302, 303, 307, 308, 401, 403:
                 token = nil
                 fail(.signIn)
             case 404:
@@ -224,8 +235,9 @@ final class SessionStore: ObservableObject {
     }
 
     private func fail(_ p: SessionProblem) {
-        fails += 1
-        problem = p
+        // Setup states are not failures of the dashboard: they never grow the backoff.
+        if p != .notConfigured && p != .noToken { fails += 1 }
+        if problem != p { problem = p }
     }
 
     // MARK: actions
@@ -256,11 +268,15 @@ final class SessionStore: ObservableObject {
     }
 
     func dismiss(_ s: FullSession, undo: Bool) {
+        // One POST per session at a time: a Restore sent before its Dismiss lands could cross it on the wire.
+        guard !sending.contains(s.id) else { return }
         pending[s.id] = !undo
         guard !snapshot else { return }
+        sending.insert(s.id)
         Task { [weak self] in
             guard let self else { return }
             let ok = await self.postDismiss(s.id, undo: undo)
+            self.sending.remove(s.id)
             if !ok {
                 self.pending[s.id] = nil
                 self.showToast(SessionToast(text: undo ? "Couldn't restore. Try again." : "Couldn't dismiss. Try again.", bad: true))
@@ -273,7 +289,7 @@ final class SessionStore: ObservableObject {
     }
 
     func undoToast() {
-        guard let id = toast?.undo, let s = doc?.all.first(where: { $0.id == id }) else { return }
+        guard let id = toast?.undo, !sending.contains(id), let s = doc?.all.first(where: { $0.id == id }) else { return }
         toast = nil
         dismiss(s, undo: true)
     }

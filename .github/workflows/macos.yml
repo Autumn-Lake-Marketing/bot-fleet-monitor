@@ -58,16 +58,16 @@ jobs:
           "$BIN" --snapshot $STATE shots/slim-sessions-unset.png width=1440 height=700 sessions-state=unset > shots/slim-unset.log
           "$BIN" --snapshot $STATE shots/slim-sessions-notoken.png width=600 height=900 sessions-state=notoken > /dev/null
           "$BIN" --snapshot $STATE shots/slim-offline.png $SESS width=1440 height=900 state=offline sessions-state=offline > /dev/null
+          "$BIN" --snapshot $STATE shots/slim-fleet-down.png $SESS width=1440 height=900 state=down open=none > shots/slim-down.log
           cat shots/slim.log
           # Needs you: only bots waiting on Avi's answer, both accounts, oldest first; the menu bar counts the same list.
           grep -F 'NEEDS count=2 | menu=2 | 2 need you.' shots/slim.log
-          grep -F 'NEED leaf | Leaf | Status-rule pilot on 3 bots worked.' shots/slim.log
-          grep -F "NEED work | Dropbox Rebuild PM | Wants your review of PR #48" shots/slim.log
-          grep -F "| Open chat · Avi's Work | grokbot://app/v1/agent?id=" shots/slim.log
-          grep -F '| Open chat · Admin | grokbot://app/v1/agent?id=1eaf0000-0000-4000-8000-000000000001' shots/slim.log
+          grep -F 'NEED leaf | Inbox Helper | Rule pilot on 3 bots worked. OK to roll out? | 40m | Open chat · Admin | grokbot://app/v1/agent?id=5a3b1e00-0000-4000-8000-000000000002' shots/slim.log
+          grep -F "NEED work | Garden Planner PM | Wants your review of PR #12 before it goes further | 2m | Open chat · Avi's Work | grokbot://app/v1/agent?id=5a3b1e00-0000-4000-8000-000000000001" shots/slim.log
+          test "$(grep -c '^NEED ' shots/slim.log)" = 2
           test "$(grep '^NEED ' shots/slim.log | head -1 | cut -d'|' -f1)" = "NEED leaf "
-          # Not counted: replied-after (Internal DAM), saved (Marketing Portal PM), stuck (Comment Reply App), stale or working.
-          if grep -E '^NEED .*(Internal DAM|Marketing Portal|Comment Reply|Event Kickoff|Copy Library|Chief)' shots/slim.log; then exit 1; fi
+          # Not counted: replied-after, saved, stuck (both accounts), stale and live working, idle, done, never reported.
+          if grep -E '^NEED .*(Recipe Box|Weather Widget|Photo Sorter|Receipts Sorter|Notes App|Planner Bot|Budget Sheet|Calendar Keeper|Link Demo|Spare Bot)' shots/slim.log; then exit 1; fi
           if grep -F '[TEST]' shots/slim.log; then exit 1; fi
           grep -F 'NEEDS count=0 | menu=Fleet | Nothing needs you.' shots/slim-empty.log
           # Accounts strip exactly as on main.
@@ -85,6 +85,9 @@ jobs:
           grep -F 'SESSION Stopped early | Recipe Box PM | Codex' shots/slim.log
           grep -F 'SESSIONS main=5 recent=3 hidden=1 running=2 review=1 open=3' shots/slim-open.log
           grep -F 'SESSIONS main=0 recent=0 hidden=0 running=0 review=0 open=0 problem=No sessions dashboard' shots/slim-unset.log
+          # Fleet down since launch: the sessions still show.
+          grep -F 'fleet=down' shots/slim-down.log
+          grep -F 'SESSIONS main=5 recent=3 hidden=1' shots/slim-down.log
           ls -la shots
           for f in shots/*.png; do test -s "$f"; done
       - name: Verify and zip

@@ -13,10 +13,9 @@ struct DashboardView: View {
                 SetupView(model: model)
             } else if model.problem == .notV2 {
                 MissingV2View(model: model)
-            } else if let state = model.state {
-                FleetWindow(model: model, sessions: sessions, state: state)
-            } else if let problem = model.problem {
-                ProblemView(model: model, problem: problem)
+            } else if model.state != nil || model.problem != nil {
+                // Fleet down at launch still shows the sessions: they have their own source.
+                FleetWindow(model: model, sessions: sessions, state: model.state)
             } else {
                 ConnectingView()
             }
@@ -31,10 +30,11 @@ struct DashboardView: View {
 
 /// One view, top to bottom: the top bar, the Fleet connection banner, then Needs you, the accounts
 /// strip and the sessions. Scrolls as one column, so a wide-short and a tall-narrow window both work.
+/// With no Fleet data yet (first read failed) the Fleet part is the problem card instead.
 struct FleetWindow: View {
     @ObservedObject var model: FleetModel
     @ObservedObject var sessions: SessionStore
-    let state: FleetState
+    let state: FleetState?
 
     var body: some View {
         GeometryReader { geo in
@@ -42,13 +42,17 @@ struct FleetWindow: View {
             let narrow = WidthClass(width: width) == .narrow
             VStack(spacing: 0) {
                 TopBar(model: model) { sessions.poke() }
-                if let problem = model.problem {
+                if let problem = model.problem, state != nil {
                     StatusBanner(model: model, problem: problem)
                 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: narrow ? 12 : 16) {
-                        NeedsYouStrip(items: model.items, now: model.now)
-                        AccountsPanel(cards: MonitorRules.accounts(state, now: model.now), now: model.now)
+                        if let state {
+                            NeedsYouStrip(items: model.items, now: model.now)
+                            AccountsPanel(cards: MonitorRules.accounts(state, now: model.now), now: model.now)
+                        } else if let problem = model.problem {
+                            ProblemView(model: model, problem: problem)
+                        }
                         SessionsSection(store: sessions, width: width)
                     }
                     .padding(narrow ? 12 : 18)

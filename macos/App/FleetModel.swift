@@ -72,6 +72,9 @@ final class FleetModel: ObservableObject {
 
     init() {
         configured = BaseURL.saved != nil && KeychainStore.load() != nil
+        // Builds before 2.2 could store a control key for Save for later. Nothing uses it now, and
+        // there is no Settings field left to remove it, so the write-capable key is not left behind.
+        KeychainStore.delete(account: "control-key")
         let center = NSWorkspace.shared.notificationCenter
         observers.append(center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             // Give Wi-Fi a moment to come back, or the first read after wake reports Offline.

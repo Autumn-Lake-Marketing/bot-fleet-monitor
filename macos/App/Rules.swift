@@ -17,7 +17,7 @@ enum Rules {
 
 /// Colour families. Theme.swift maps each to a foreground, tint and fill.
 enum Tone: Hashable {
-    case red, amber, pink, blue, green, violet, gray, sky, indigo
+    case red, amber, green, violet, gray, indigo
 }
 
 /// Wall-clock times are shown in Asia/Hebron, the same as the web dashboard.

@@ -66,9 +66,9 @@ struct SessionBanners: View {
         VStack(spacing: 8) {
             if let p = store.problem {
                 let from = store.doc.map { "Showing data from \(SFmt.stamp($0.received_at ?? $0.generated_at)). " } ?? ""
-                let quiet = p == .signIn || p == .noToken || p == .notConfigured
-                SessionBanner(tone: quiet ? .info : .bad, title: p.title, text: from + p.detail,
-                              action: quiet ? nil : ("Retry", { store.poke() }))
+                let setup = p == .noToken || p == .notConfigured
+                SessionBanner(tone: setup || p == .signIn ? .info : .bad, title: p.title, text: from + p.detail,
+                              action: p == .notConfigured ? nil : ("Retry", { store.poke() }))
             } else if let d = store.doc, let s = d.boxSilent(), s > SessionRules.boxSilent {
                 SessionBanner(tone: .warn, title: "No update from the box for \(SFmt.ago(s))",
                               text: "Last push \(SFmt.stamp(d.received_at)). Running sessions may have finished since.")

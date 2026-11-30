@@ -120,7 +120,10 @@ struct SettingsView: View {
     @State private var sessionsText = SessionsURL.saved?.absoluteString ?? ""
     @State private var result = ""
     @State private var busy = false
-    @State private var hasToken = SessionKeychain.token() != nil
+    /// Read once when the sheet opens (and after Test/Save), not on every render: each Keychain read
+    /// can bring up a macOS prompt until "Always Allow" is chosen.
+    @State private var hasReadKey = false
+    @State private var hasToken = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -133,7 +136,7 @@ struct SettingsView: View {
             TextField("https://…", text: $urlText)
                 .textFieldStyle(.roundedBorder)
             Text("Read key")
-            SecureField(KeychainStore.load() == nil ? "Paste the read key" : "Stored in the Keychain", text: $keyText)
+            SecureField(hasReadKey ? "Stored in the Keychain" : "Paste the read key", text: $keyText)
                 .textFieldStyle(.roundedBorder)
             Divider().padding(.vertical, 2)
             Text("Sessions").font(.headline)
@@ -142,7 +145,7 @@ struct SettingsView: View {
                 .textFieldStyle(.roundedBorder)
             Text(tokenLine)
                 .font(.caption)
-                .foregroundStyle(hasToken ? Color.secondary : Theme.fg(.amber))
+                .foregroundStyle(hasToken || SessionsURL.saved == nil ? Color.secondary : Theme.fg(.amber))
                 .fixedSize(horizontal: false, vertical: true)
             if !result.isEmpty {
                 Text(result).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -158,6 +161,7 @@ struct SettingsView: View {
                     KeychainStore.delete()
                     model.forgetServerData()
                     keyText = ""
+                    hasReadKey = false
                     result = "Read key removed from the Keychain."
                     Task { await model.refresh() }
                 }
@@ -166,10 +170,20 @@ struct SettingsView: View {
         }
         .padding(20)
         .frame(width: 480)
+        .onAppear { refreshKeys() }
+    }
+
+    /// The sessions token is only looked up once a sessions URL is set, so a Mac without Session
+    /// Monitor's item is never asked about it.
+    private func refreshKeys() {
+        hasReadKey = KeychainStore.load() != nil
+        hasToken = SessionsURL.saved != nil && SessionKeychain.token() != nil
     }
 
     private var tokenLine: String {
-        hasToken
+        SessionsURL.saved == nil
+            ? "The token comes from the Keychain item cc-sessions (Session Monitor's), checked once a URL is saved."
+            : hasToken
             ? "The token comes from the Keychain item cc-sessions (Session Monitor's). The app only reads it."
             : "No Keychain item named cc-sessions. Add Session Monitor's token as a generic password with service cc-sessions."
     }
@@ -178,7 +192,7 @@ struct SettingsView: View {
         busy = true
         let typed = cleanKey(keyText)
         result = await model.test(url: urlText, key: typed.isEmpty ? (KeychainStore.load() ?? "") : typed)
-        hasToken = SessionKeychain.token() != nil
+        refreshKeys()
         busy = false
     }
 
@@ -209,9 +223,10 @@ struct SettingsView: View {
         _ = model.saveServer(urlText)
         let before = SessionsURL.saved
         SessionsURL.save(sessionsRaw)
-        if SessionsURL.saved != before { sessions.reset() }
+        // A new URL starts over; the same URL reads again, so a fixed cc-sessions item is picked up.
+        if SessionsURL.saved != before { sessions.reset() } else { sessions.poke() }
         sessionsText = SessionsURL.saved?.absoluteString ?? ""
-        hasToken = SessionKeychain.token() != nil
+        refreshKeys()
         result = "Saved."
         await model.refresh()
     }

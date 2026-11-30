@@ -25,15 +25,12 @@ enum Theme {
     static let bg = Color(light: 0xF3F4F6, dark: 0x111214)
     static let surface = Color(light: 0xFFFFFF, dark: 0x1B1C1F)
     static let surface2 = Color(light: 0xF7F8FA, dark: 0x222428)
-    static let column = Color(light: 0xE9EAEE, dark: 0x18191C)
     static let line = Color(light: 0xE5E7EB, dark: 0x2D3036)
     static let text = Color(light: 0x111827, dark: 0xE9EAEC)
     static let text2 = Color(light: 0x4B5563, dark: 0xA6AAB1)
     static let text3 = Color(light: 0x9CA3AF, dark: 0x7D828A)
     /// The dark top bar is dark in both appearances.
     static let bar = Color(hex: 0x15161A)
-    static let barRaised = Color(hex: 0x2A2B31)
-    static let barLine = Color(hex: 0x3A3B42)
     static let barText = Color(hex: 0xF3F4F6)
     static let barText2 = Color(hex: 0xA1A1AA)
     /// "Open chat" and other primary buttons.
@@ -44,12 +41,9 @@ enum Theme {
         switch tone {
         case .red: return Color(light: 0xDC2626, dark: 0xFF7D8C)
         case .amber: return Color(light: 0xB45309, dark: 0xF0B24A)
-        case .pink: return Color(light: 0x6B7280, dark: 0xC0C4CA)
-        case .blue: return Color(light: 0x2563EB, dark: 0x7AA7FF)
         case .green: return Color(light: 0x15803D, dark: 0x4CC77F)
         case .violet: return Color(light: 0x6D28D9, dark: 0xB9A2FF)
         case .gray: return Color(light: 0x6B7280, dark: 0xA6AAB1)
-        case .sky: return Color(light: 0x0369A1, dark: 0x7DD3FC)
         case .indigo: return Color(light: 0x4338CA, dark: 0xA5B4FC)
         }
     }
@@ -58,12 +52,9 @@ enum Theme {
         switch tone {
         case .red: return Color(light: 0xFEE2E2, dark: 0x3B1D23)
         case .amber: return Color(light: 0xFEF3C7, dark: 0x372C15)
-        case .pink: return Color(light: 0xF3F4F6, dark: 0x2A2C31)
-        case .blue: return Color(light: 0xDBEAFE, dark: 0x1B2A45)
         case .green: return Color(light: 0xD1FAE5, dark: 0x123326)
         case .violet: return Color(light: 0xEDE9FE, dark: 0x2A2145)
         case .gray: return Color(light: 0xF3F4F6, dark: 0x2A2C31)
-        case .sky: return Color(light: 0xEFF6FF, dark: 0x13253A)
         case .indigo: return Color(light: 0xE0E7FF, dark: 0x26294A)
         }
     }
@@ -73,12 +64,9 @@ enum Theme {
         switch tone {
         case .red: return Color(hex: 0xEF4444)
         case .amber: return Color(hex: 0xF59E0B)
-        case .pink: return Color(hex: 0xF9A8B4)
-        case .blue: return Color(hex: 0x3B82F6)
         case .green: return Color(hex: 0x22A35A)
         case .violet: return Color(hex: 0x8B5CF6)
         case .gray: return Color(hex: 0x9CA3AF)
-        case .sky: return Color(hex: 0x0EA5E9)
         case .indigo: return Color(hex: 0x6366F1)
         }
     }
@@ -88,15 +76,10 @@ enum Theme {
 
     enum F {
         static let display = Font.system(size: 22, weight: .bold)
-        static let title = Font.system(size: 17, weight: .semibold)
-        static let cardTitle = Font.system(size: 15, weight: .semibold)
         static let body = Font.system(size: 13.5)
         static let bodyBold = Font.system(size: 13.5, weight: .semibold)
         static let small = Font.system(size: 12)
-        static let smallBold = Font.system(size: 12, weight: .semibold)
         static let caption = Font.system(size: 11)
-        static let label = Font.system(size: 11, weight: .semibold)
-        static let big = Font.system(size: 20, weight: .bold)
     }
 
     static let radius: CGFloat = 12
@@ -192,34 +175,18 @@ struct Bar: View {
     }
 }
 
-/// White card with a hairline border. `edge` draws the coloured top edge from the Board design.
+/// White card with a hairline border.
 struct CardBackground: ViewModifier {
-    var edge: Tone?
-    var fill: Color = Theme.surface
-    var dashed = false
-
     func body(content: Content) -> some View {
         content
-            .background(RoundedRectangle(cornerRadius: Theme.radius).fill(fill))
-            .overlay(alignment: .top) {
-                if let edge {
-                    UnevenRoundedRectangle(topLeadingRadius: Theme.radius, topTrailingRadius: Theme.radius)
-                        .fill(Theme.fill(edge))
-                        .frame(height: 3)
-                }
-            }
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.radius)
-                    .strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: dashed ? [4, 3] : []))
-            )
+            .background(RoundedRectangle(cornerRadius: Theme.radius).fill(Theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius).strokeBorder(Theme.line, lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
     }
 }
 
 extension View {
-    func card(edge: Tone? = nil, fill: Color = Theme.surface, dashed: Bool = false) -> some View {
-        modifier(CardBackground(edge: edge, fill: fill, dashed: dashed))
-    }
+    func card() -> some View { modifier(CardBackground()) }
 }
 
 // MARK: Buttons

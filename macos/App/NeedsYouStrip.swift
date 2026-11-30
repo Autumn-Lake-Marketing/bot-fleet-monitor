@@ -11,8 +11,7 @@ struct NeedsYouStrip: View {
         if items.isEmpty {
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.circle").font(.system(size: 12, weight: .semibold))
-                Text(width == .narrow ? "Nothing needs you" : "Nothing needs you · no bot on Avi's Work or Admin is waiting on your answer")
-                    .font(Theme.F.small).lineLimit(1)
+                Text("Nothing needs you").font(Theme.F.small).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Theme.text3)
@@ -67,12 +66,17 @@ private struct NeedsYouRow: View {
         .help(help)
     }
 
-    /// "Wants your review of PR #48 · 12m".
+    /// "Wants your review of PR #48 · 12m". Only the step truncates; the age always shows.
     private var line: some View {
-        let age = item.since.map { Fmt.age($0, now: now) }
-        let parts = [item.step.isEmpty ? "Waiting on your answer" : item.step, age.map { $0 == "now" ? "just now" : $0 }]
-        return Text(parts.compactMap { $0 }.joined(separator: " · "))
-            .font(Theme.F.body).foregroundStyle(Theme.text2).lineLimit(1).truncationMode(.tail)
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(item.step.isEmpty ? "Waiting on your answer" : item.step)
+                .lineLimit(1).truncationMode(.tail)
+            if let since = item.since {
+                let age = Fmt.age(since, now: now)
+                Text("· \(age == "now" ? "just now" : age)").lineLimit(1).fixedSize()
+            }
+        }
+        .font(Theme.F.body).foregroundStyle(Theme.text2)
     }
 
     private var help: String {
