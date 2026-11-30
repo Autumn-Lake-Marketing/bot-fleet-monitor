@@ -54,6 +54,7 @@ jobs:
           "$BIN" --snapshot $STATE shots/slim-narrow.png $SESS width=600 height=1400 > shots/slim-narrow.log
           "$BIN" --snapshot $STATE shots/slim-dark.png $SESS width=1440 height=900 dark > /dev/null
           "$BIN" --snapshot $STATE shots/slim-needs-empty.png $SESS width=1440 height=900 needs=none open=none > shots/slim-empty.log
+          "$BIN" --snapshot $STATE shots/slim-needs-dismissed.png $SESS width=1440 height=900 open=none dismissed=first > shots/slim-dismissed.log
           "$BIN" --snapshot $STATE shots/slim-sessions-open.png $SESS width=1440 height=1800 open=all recent > shots/slim-open.log
           "$BIN" --snapshot $STATE shots/slim-sessions-unset.png width=1440 height=700 sessions-state=unset > shots/slim-unset.log
           "$BIN" --snapshot $STATE shots/slim-sessions-notoken.png width=600 height=900 sessions-state=notoken > /dev/null
@@ -62,7 +63,7 @@ jobs:
           "$BIN" --snapshot $STATE shots/slim-fleet-notv2.png $SESS width=600 height=1400 state=notv2 open=none > shots/slim-notv2.log
           cat shots/slim.log
           # Needs you: only bots waiting on Avi's answer, both accounts, oldest first; the menu bar counts the same list.
-          grep -F 'NEEDS count=2 | menu=2 | 2 need you.' shots/slim.log
+          grep -F 'NEEDS count=2 | menu=2 | dismissed=0 | 2 need you.' shots/slim.log
           grep -F 'NEED leaf | Desk Helper | Rule pilot on 3 bots worked. OK to roll out? | 40m | Open chat · Admin | grokbot://app/v1/agent?id=5a3b1e00-0000-4000-8000-000000000002' shots/slim.log
           grep -F "NEED work | Garden Planner PM | Wants your review of PR #12 before it goes further | 2m | Open chat · Avi's Work | grokbot://app/v1/agent?id=5a3b1e00-0000-4000-8000-000000000001" shots/slim.log
           test "$(grep -c '^NEED ' shots/slim.log)" = 2
@@ -70,7 +71,11 @@ jobs:
           # Not counted: replied-after, saved, stuck (both accounts), stale and live working, idle, done, never reported.
           if grep -E '^NEED .*(Recipe Box|Weather Widget|Photo Sorter|Expense Filer|Notes App|Planner Bot|Budget Sheet|Agenda Keeper|Link Demo|Spare Bot)' shots/slim.log; then exit 1; fi
           if grep -F '[TEST]' shots/slim.log; then exit 1; fi
-          grep -F 'NEEDS count=0 | menu=Fleet | Nothing needs you.' shots/slim-empty.log
+          grep -F 'NEEDS count=0 | menu=Fleet | dismissed=0 | Nothing needs you.' shots/slim-empty.log
+          # Dismiss (X): the oldest row is hidden, the menu bar counts one, "1 dismissed · Show again".
+          grep -F 'NEEDS count=1 | menu=1 | dismissed=1 | 1 need you.' shots/slim-dismissed.log
+          test "$(grep -c '^NEED ' shots/slim-dismissed.log)" = 1
+          grep -F 'NEED work | Garden Planner PM' shots/slim-dismissed.log
           # Accounts strip exactly as on main.
           grep -F 'ACCOUNT Main Claude | 5-hour 38%, Weekly 29% | OK | resets 3:49 PM | Use first' shots/slim.log
           grep -F 'ACCOUNT Admin Claude | 5-hour 82%, Weekly 29% | Near limit' shots/slim.log
@@ -89,7 +94,7 @@ jobs:
           # Fleet down since launch: the sessions still show.
           grep -F 'fleet=down' shots/slim-down.log
           grep -F 'SESSIONS main=5 recent=3 hidden=1' shots/slim-down.log
-          grep -F "NEEDS count=0 | menu=Fleet | This server doesn't have Bot Fleet v2 yet." shots/slim-notv2.log
+          grep -F "NEEDS count=0 | menu=Fleet | dismissed=0 | This server doesn't have Bot Fleet v2 yet." shots/slim-notv2.log
           grep -F 'SESSIONS main=5 recent=3 hidden=1' shots/slim-notv2.log
           ls -la shots
           for f in shots/*.png; do test -s "$f"; done

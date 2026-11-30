@@ -15,6 +15,9 @@ struct NeedsYouItem: Hashable {
     var since: Double?
 
     var key: String { "\(account.rawValue):\(id)" }
+    /// One waiting_user report: the bot plus that report's time. A dismissal hides only this report,
+    /// so the bot comes back when it reports waiting_user again (the server stamps a new `statusAt`).
+    var dismissKey: String { "\(key)@\(since.map { String(Int64($0)) } ?? "-")" }
 }
 
 enum NeedsYou {
@@ -41,6 +44,19 @@ enum NeedsYou {
             }
     }
 
+    /// The list without the reports Avi dismissed.
+    static func visible(_ items: [NeedsYouItem], dismissed: [String: Double]) -> [NeedsYouItem] {
+        items.filter { dismissed[$0.dismissKey] == nil }
+    }
+
+    /// Dismissals to keep: those whose report is still waiting, plus any made in the last 30 days
+    /// (a safety margin while Fleet is unreachable). Everything else is pruned.
+    static func prune(_ dismissed: [String: Double], current: [NeedsYouItem], now: Double) -> [String: Double] {
+        let live = Set(current.map(\.dismissKey))
+        let cutoff = now - 30 * 24 * 3600 * 1000
+        return dismissed.filter { live.contains($0.key) || $0.value >= cutoff }
+    }
+
     /// Display text without a leftover "[TEST] " prefix (some bots still send one).
     static func clean(_ text: String) -> String {
         var out = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -55,8 +71,9 @@ enum NeedsYou {
         reachable && !items.isEmpty ? "\(items.count)" : "Fleet"
     }
 
-    /// Keys that were not in the last list: these ring a notification. The first read is a baseline.
+    /// Reports (`dismissKey`) that were not in the last list: these ring a notification, so a bot that
+    /// asks again (a new waiting_user) rings too. The first read is a baseline.
     static func newcomers(_ items: [NeedsYouItem], seen: Set<String>, primed: Bool) -> [NeedsYouItem] {
-        primed ? items.filter { !seen.contains($0.key) } : []
+        primed ? items.filter { !seen.contains($0.dismissKey) } : []
     }
 }

@@ -66,6 +66,10 @@ Top to bottom, in one scrolling column:
   the link opens whichever Grok Bot account is signed in). Oldest-waiting first. When nothing
   waits, one grey line says **Nothing needs you**. The rule is computed in the app
   (`macos/App/NeedsYou.swift`, unit-tested), not taken from the server's `attention` list.
+  The **✕** on a row dismisses that one `waiting_user` report (kept on this Mac only, keyed by bot id
+  and the report's `statusAt`). The bot comes back when it reports `waiting_user` again. Dismissed
+  rows leave the menu-bar count, the menu and notifications; "N dismissed · Show again" brings them
+  back. Dismissals are pruned once their report is no longer waiting (or after 30 days).
 - **Accounts**: unchanged from the Monitor view. Main Claude, Admin Claude, Cursor (Models and
   Other), Codex, Grok · Work and Grok · Admin, each with its usage, a chip and its next reset.
   **Near limit** at 80% or more; **Switch now** at 90% or more, or an exhausted 5-hour window;

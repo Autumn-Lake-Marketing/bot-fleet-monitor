@@ -54,6 +54,8 @@ enum Snapshot {
         if option("state") == "notv2" { problem = .notV2 }
         let model = FleetModel(preview: state, problem: problem)
         if down { model.state = nil }
+        // `dismissed=first`: Avi pressed the X on the oldest Needs you row.
+        if option("dismissed") == "first", let first = model.allItems.first { model.dismiss(first) }
         var sessionProblem: SessionProblem?
         switch option("sessions-state") {
         case "unset": sessionProblem = .notConfigured; doc = nil
@@ -114,7 +116,7 @@ enum Snapshot {
     private static func report(_ state: FleetState, model: FleetModel, store: SessionStore) {
         print("STATE version=\(state.version) bots=\(state.bots.count) accounts=\(state.accounts.count) grok=\(state.grok.count) fleet=\(model.state == nil ? "down" : "up")")
         let items = model.items
-        print("NEEDS count=\(items.count) | menu=\(model.badge) | \(model.status)")
+        print("NEEDS count=\(items.count) | menu=\(model.badge) | dismissed=\(model.dismissedCount) | \(model.status)")
         for item in items {
             let age = item.since.map { Fmt.age($0, now: model.now) } ?? "-"
             let link = Rules.openURL(botId: item.id)?.absoluteString ?? "-"

@@ -46,7 +46,8 @@ struct FleetWindow: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: narrow ? 12 : 16) {
                         if let state {
-                            NeedsYouStrip(items: model.items, now: model.now)
+                            NeedsYouStrip(items: model.items, now: model.now, dismissedCount: model.dismissedCount,
+                                          onDismiss: { model.dismiss($0) }, onRestore: { model.restoreDismissed() })
                             AccountsPanel(cards: MonitorRules.accounts(state, now: model.now), now: model.now)
                         } else if model.problem == .notV2 {
                             MissingV2View(model: model)

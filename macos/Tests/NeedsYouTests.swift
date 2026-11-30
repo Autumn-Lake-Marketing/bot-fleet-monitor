@@ -75,7 +75,10 @@ final class NeedsYouTests: XCTestCase {
         XCTAssertEqual(NeedsYou.badge(items, reachable: false), "Fleet")
         XCTAssertEqual(NeedsYou.badge([], reachable: true), "Fleet")
         XCTAssertTrue(NeedsYou.newcomers(items, seen: [], primed: false).isEmpty)
-        XCTAssertEqual(NeedsYou.newcomers(items, seen: ["work:id-A"], primed: true).map(\.name), ["B"])
+        XCTAssertEqual(NeedsYou.newcomers(items, seen: [items[0].dismissKey], primed: true).map(\.name), ["B"])
+        // A new waiting_user from a bot already in the list rings again.
+        let asksAgain = NeedsYou.list([bot("A", status: "waiting_user", statusAt: 9_000)])
+        XCTAssertEqual(NeedsYou.newcomers(asksAgain, seen: [items[0].dismissKey], primed: true).map(\.name), ["A"])
     }
 
     func testDecodesTheStateReply() throws {
@@ -88,5 +91,25 @@ final class NeedsYouTests: XCTestCase {
         """#
         let state = try JSONDecoder().decode(FleetState.self, from: Data(json.utf8))
         XCTAssertEqual(NeedsYou.list(state.bots).map(\.name), ["Leaf"])
+    }
+
+    func testDismissHidesOnlyThatReport() {
+        let items = NeedsYou.list([bot("A", status: "waiting_user", statusAt: 1_000),
+                                   bot("B", account: .leaf, status: "waiting_user", statusAt: 2_000)])
+        let dismissed = [items[0].dismissKey: 1_500.0]
+        XCTAssertEqual(NeedsYou.visible(items, dismissed: dismissed).map(\.name), ["B"])
+        // A NEW waiting_user report from A (a later statusAt) comes back.
+        let again = NeedsYou.list([bot("A", status: "waiting_user", statusAt: 3_000)])
+        XCTAssertEqual(NeedsYou.visible(again, dismissed: dismissed).map(\.name), ["A"])
+        // The same id on the other account is a different bot.
+        let other = NeedsYou.list([bot("A", account: .leaf, status: "waiting_user", statusAt: 1_000)])
+        XCTAssertEqual(NeedsYou.visible(other, dismissed: dismissed).count, 1)
+    }
+
+    func testPruneKeepsLiveAndRecentDismissals() {
+        let day = 24.0 * 3600 * 1000, now = 100 * day
+        let live = NeedsYou.list([bot("A", status: "waiting_user", statusAt: 1_000)])
+        let dismissed = [live[0].dismissKey: 1.0, "work:id-old@5": now - 31 * day, "work:id-new@6": now - day]
+        XCTAssertEqual(Set(NeedsYou.prune(dismissed, current: live, now: now).keys), [live[0].dismissKey, "work:id-new@6"])
     }
 }
