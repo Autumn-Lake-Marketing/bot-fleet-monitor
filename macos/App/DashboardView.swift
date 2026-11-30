@@ -48,7 +48,8 @@ struct FleetWindow: View {
                         if let state {
                             NeedsYouStrip(items: model.items, now: model.now, dismissedCount: model.dismissedCount,
                                           onDismiss: { model.dismiss($0) }, onRestore: { model.restoreDismissed() })
-                            AccountsPanel(cards: MonitorRules.accounts(state, now: model.now), now: model.now)
+                            AccountsPanel(cards: MonitorRules.accounts(state, now: model.now), now: model.now,
+                                          active: sessions.doc?.activeCounts() ?? [:], reviewing: sessions.doc?.reviewCounts() ?? [:])
                         } else if model.problem == .notV2 {
                             MissingV2View(model: model)
                         } else if let problem = model.problem {

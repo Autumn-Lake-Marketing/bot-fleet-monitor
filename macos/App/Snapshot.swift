@@ -54,6 +54,8 @@ enum Snapshot {
         if option("state") == "notv2" { problem = .notV2 }
         let model = FleetModel(preview: state, problem: problem)
         if down { model.state = nil }
+        // `grok=work`: only Avi's Work has pushed Grok usage (today's live data); Grok · Admin says so.
+        if option("grok") == "work" { model.state?.grok.removeAll { $0.account == .leaf } }
         // `dismissed=first`: Avi pressed the X on the oldest Needs you row.
         if option("dismissed") == "first", let first = model.allItems.first { model.dismiss(first) }
         var sessionProblem: SessionProblem?
@@ -132,6 +134,11 @@ enum Snapshot {
             print("ACCOUNT \(card.name) | \(numbers.joined(separator: ", ")) | \(card.signal.label) | resets \(reset)\(card.useFirst ? " | Use first" : "")")
         }
         print("ACCOUNTS \(MonitorRules.headerText(cards))")
+        let active = store.doc?.activeCounts() ?? [:], reviewing = store.doc?.reviewCounts() ?? [:]
+        for card in cards {
+            guard let key = card.kind.sessionKey else { continue }
+            print("BUBBLES \(card.name) | active=\(active[key] ?? 0) | reviewing=\(reviewing[key] ?? 0)")
+        }
         let lists = store.lists
         print("SESSIONS main=\(lists.main.count) recent=\(lists.recent.count) hidden=\(lists.hidden.count) running=\(lists.main.filter(\.isRunning).count) review=\(lists.main.filter(\.isReview).count) open=\(store.open.count) problem=\(store.problem?.title ?? "none")")
         for s in lists.main + lists.recent + lists.hidden {

@@ -51,7 +51,19 @@ struct MonitorMeter: Hashable {
 
 /// One tile on the accounts strip.
 struct AccountCard: Hashable {
-    enum Kind: Hashable { case mainClaude, adminClaude, cursor, codex, grokWork, grokAdmin }
+    enum Kind: Hashable {
+        case mainClaude, adminClaude, cursor, codex, grokWork, grokAdmin
+        /// The sessions feed's account key for this card (`SessionRules.acctKey`); Grok Bot usage has no sessions.
+        var sessionKey: String? {
+            switch self {
+            case .mainClaude: return "claudeAgent"
+            case .adminClaude: return "claudeAdmin"
+            case .cursor: return "cursor"
+            case .codex: return "codex"
+            case .grokWork, .grokAdmin: return nil
+            }
+        }
+    }
 
     var kind: Kind
     var name: String
@@ -61,6 +73,8 @@ struct AccountCard: Hashable {
     var others: [MonitorMeter]
     var resetAt: Double?
     var useFirst = false
+    /// Grok · Admin before the Admin account has pushed any usage: a grey "not reported yet" tile.
+    var notReported = false
 
     var meters: [MonitorMeter] { headline + others }
     var signal: UsageSignal { meters.map(\.signal).max() ?? .ok }
@@ -83,6 +97,12 @@ enum MonitorRules {
         if let g = state.grok.first(where: { $0.account == .work }) { cards.append(grok(g, kind: .grokWork, name: "Grok · Work", now: now)) }
         if let g = state.grok.first(where: { $0.account == .leaf }) { cards.append(grok(g, kind: .grokAdmin, name: "Grok · Admin", now: now)) }
         cards = cards.filter { card in card.meters.contains { $0.used != nil || $0.noLimit } }
+        // The other Grok account: say it is missing instead of leaving it out, so it isn't a mystery.
+        if cards.contains(where: { $0.kind == .grokWork }), !cards.contains(where: { $0.kind == .grokAdmin }) {
+            cards.append(AccountCard(kind: .grokAdmin, name: "Grok · Admin",
+                                     headline: [MonitorMeter(label: "not reported yet")], others: [], resetAt: nil,
+                                     notReported: true))
+        }
         if let i = useFirstIndex(cards) { cards[i].useFirst = true }
         return cards
     }
@@ -98,6 +118,7 @@ enum MonitorRules {
 
     /// Strip header: "Switch Main Claude", "Grok · Work near limit", or "No switch needed".
     static func headerText(_ cards: [AccountCard]) -> String {
+        let cards = cards.filter { !$0.notReported }
         let hot = cards.filter { $0.signal == .switchNow }.map(\.name)
         if !hot.isEmpty { return "Switch \(hot.joined(separator: ", "))" }
         let near = cards.filter { $0.signal == .nearLimit }.map(\.name)

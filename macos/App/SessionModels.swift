@@ -323,6 +323,23 @@ struct SessionsDoc: Codable {
     @Opt var server_time: String? = nil
 
     var all: [FullSession] { main + recent + hidden }
+    /// Running sessions per account card key (b20's green bubble). In review never counts; stale never counts.
+    func activeCounts() -> [String: Int] {
+        var m: [String: Int] = [:]
+        for s in main + recent where s.isRunning && !s.isStale && !s.acctKey.isEmpty { m[s.acctKey, default: 0] += 1 }
+        return m
+    }
+    /// Review stack: reviewers running right now per card key (b20's violet "🔍 N"), kept apart from activeCounts.
+    func reviewCounts() -> [String: Int] {
+        var m: [String: Int] = [:]
+        for s in main + recent where s.isReview {
+            for r in s.review?.reviewers ?? [] where r.status == "running" {
+                let k = SessionRules.acctKey(r.instance ?? r.account)
+                if !k.isEmpty { m[k, default: 0] += 1 }
+            }
+        }
+        return m
+    }
     /// Seconds since the box last pushed.
     func boxSilent(_ now: Date = SClock.now) -> TimeInterval? { SFmt.date(received_at).map { max(0, now.timeIntervalSince($0)) } }
 }
