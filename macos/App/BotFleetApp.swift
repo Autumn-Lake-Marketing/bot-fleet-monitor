@@ -55,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct BotFleetApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = FleetModel()
+    @StateObject private var sessions = SessionStore()
 
     var body: some Scene {
         MenuBarExtra {
@@ -65,7 +66,7 @@ struct BotFleetApp: App {
         .menuBarExtraStyle(.menu)
 
         Window("Bot Fleet", id: "dashboard") {
-            DashboardView(model: model)
+            DashboardView(model: model, sessions: sessions)
                 .frame(minWidth: 560, minHeight: 480)
         }
         .defaultSize(width: 1440, height: 900)
@@ -118,7 +119,8 @@ private func openDashboard(_ open: OpenWindowAction) {
     }
 }
 
-/// The menu-bar list: what needs Avi, each with its account. Clicking one shows it in Focus.
+/// The menu-bar list: the bots waiting on Avi's answer (the same list as the window's Needs you
+/// strip), each with its account. Clicking one opens its Grok chat.
 private struct MenuView: View {
     @ObservedObject var model: FleetModel
     @Environment(\.openWindow) private var openWindow
@@ -126,20 +128,16 @@ private struct MenuView: View {
     var body: some View {
         Group {
             Text(model.status)
-            if model.items.isEmpty {
-                Button("Open Fleet") { show() }
-            } else {
-                ForEach(Array(model.items.prefix(8)), id: \.key) { item in
-                    Button("\(item.name) · \(DisplayState(attentionState: item.state).label) · \(item.accountLabel)") {
-                        model.focus(on: item.key)
-                        show()
-                    }
-                }
-                if model.items.count > 8 {
-                    Text("\(model.items.count - 8) more")
+            ForEach(Array(model.items.prefix(8)), id: \.key) { item in
+                Button("\(item.name) · \(item.account.label) — Open chat") {
+                    if let url = Rules.openURL(botId: item.id) { NSWorkspace.shared.open(url) }
                 }
             }
+            if model.items.count > 8 {
+                Text("\(model.items.count - 8) more")
+            }
             Divider()
+            Button("Open Bot Fleet") { show() }
             Button("Settings…") {
                 show()
                 model.showSettings = true

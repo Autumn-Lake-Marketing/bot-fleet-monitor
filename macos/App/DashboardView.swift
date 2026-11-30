@@ -5,6 +5,7 @@ import SwiftUI
 /// Screen Time filter on *.workers.dev in Safari/WebKit does not affect it.
 struct DashboardView: View {
     @ObservedObject var model: FleetModel
+    @ObservedObject var sessions: SessionStore
 
     var body: some View {
         Group {
@@ -13,7 +14,7 @@ struct DashboardView: View {
             } else if model.problem == .notV2 {
                 MissingV2View(model: model)
             } else if let state = model.state {
-                FleetWindow(model: model, state: state)
+                FleetWindow(model: model, sessions: sessions, state: state)
             } else if let problem = model.problem {
                 ProblemView(model: model, problem: problem)
             } else {
@@ -23,50 +24,43 @@ struct DashboardView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.bg)
         .sheet(isPresented: $model.showSettings) {
-            SettingsView(model: model)
+            SettingsView(model: model, sessions: sessions)
         }
     }
 }
 
-/// Top bar, connection banner, switch banner, then Monitor; or the usage bars, coding sessions strip
-/// and the selected secondary tab. Reflows by window width.
+/// One view, top to bottom: the top bar, the Fleet connection banner, then Needs you, the accounts
+/// strip and the sessions. Scrolls as one column, so a wide-short and a tall-narrow window both work.
 struct FleetWindow: View {
     @ObservedObject var model: FleetModel
+    @ObservedObject var sessions: SessionStore
     let state: FleetState
 
     var body: some View {
         GeometryReader { geo in
-            let d = FleetDerived(state: state, filter: model.filter, now: model.now)
+            let width = geo.size.width
+            let narrow = WidthClass(width: width) == .narrow
             VStack(spacing: 0) {
-                TopBar(model: model, d: d)
+                TopBar(model: model) { sessions.poke() }
                 if let problem = model.problem {
                     StatusBanner(model: model, problem: problem)
                 }
-                if let banner = MonitorRules.banner(MonitorRules.accounts(state, now: model.now), now: model.now) {
-                    SwitchBannerView(banner: banner)
-                }
-                if model.tab == .monitor {
-                    MonitorView(model: model, d: d, state: state)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                } else {
-                    UsageStrip(state: state, now: model.now)
-                    SessionsStrip(d: d)
-                    Rectangle().fill(Theme.line).frame(height: 1)
-                    Group {
-                        switch model.tab {
-                        case .monitor: EmptyView()
-                        case .focus: FocusView(model: model, d: d)
-                        case .board: BoardView(model: model, d: d)
-                        case .feed: FeedView(model: model, d: d)
-                        case .later: LaterView(model: model, d: d)
-                        }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: narrow ? 12 : 16) {
+                        NeedsYouStrip(items: model.items, now: model.now)
+                        AccountsPanel(cards: MonitorRules.accounts(state, now: model.now), now: model.now)
+                        SessionsSection(store: sessions, width: width)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(narrow ? 12 : 18)
+                    .padding(.bottom, 40)
                 }
             }
-            .environment(\.widthClass, WidthClass(width: geo.size.width))
-            .overlay(alignment: .bottom) { SaveToastView(model: model) }
-            .animation(.easeOut(duration: 0.2), value: model.toast)
+            .environment(\.widthClass, WidthClass(width: width))
+            .overlay(alignment: .bottom) {
+                if let t = sessions.toast {
+                    SessionToastView(t: t) { sessions.undoToast() }.padding(.bottom, 20)
+                }
+            }
         }
         .background(Theme.bg)
     }

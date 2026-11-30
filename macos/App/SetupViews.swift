@@ -2,8 +2,9 @@ import AppKit
 import SwiftUI
 import UserNotifications
 
-// First-run setup, Settings, and the "not v2 yet" screen. The app needs only the dashboard URL
-// and the read key; there is no dashboard password and no web view.
+// First-run setup, Settings, and the "not v2 yet" screen. Fleet needs the dashboard URL and the read
+// key; the Sessions section needs the sessions dashboard URL (Settings) and the cc-sessions Keychain
+// item. There is no dashboard password and no web view.
 
 struct SetupView: View {
     @ObservedObject var model: FleetModel
@@ -112,43 +113,39 @@ struct MissingV2View: View {
 
 struct SettingsView: View {
     @ObservedObject var model: FleetModel
+    @ObservedObject var sessions: SessionStore
     @Environment(\.dismiss) private var dismiss
     @State private var urlText = BaseURL.saved?.absoluteString ?? BaseURL.suggested
     @State private var keyText = ""
-    @State private var controlText = ""
+    @State private var sessionsText = SessionsURL.saved?.absoluteString ?? ""
     @State private var result = ""
     @State private var busy = false
+    @State private var hasToken = SessionKeychain.token() != nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Bot Fleet").font(.title2)
-            Text("The read key is stored in the Keychain. The menu bar reads /api/v1/state and does not message bots.")
+            Text("Read-only. The app reads Fleet and the sessions dashboard; it never messages a bot.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
+            Text("Fleet").font(.headline)
             Text("Dashboard URL")
             TextField("https://…", text: $urlText)
                 .textFieldStyle(.roundedBorder)
             Text("Read key")
-            SecureField("Paste the read key", text: $keyText)
+            SecureField(KeychainStore.load() == nil ? "Paste the read key" : "Stored in the Keychain", text: $keyText)
                 .textFieldStyle(.roundedBorder)
-            Text("Control key (for Save for later)")
-            HStack {
-                SecureField(model.canSave ? "Stored in the Keychain" : "Optional", text: $controlText)
-                    .textFieldStyle(.roundedBorder)
-                if model.canSave {
-                    Button("Remove") {
-                        model.removeControlKey()
-                        controlText = ""
-                        result = "Control key removed. Later and Move back are hidden."
-                    }
-                }
-            }
-            Text("Optional. It can only move bots in and out of Save for later. Without it those buttons are hidden.")
+            Divider().padding(.vertical, 2)
+            Text("Sessions").font(.headline)
+            Text("Sessions dashboard URL")
+            TextField("https://… (the Session Monitor dashboard)", text: $sessionsText)
+                .textFieldStyle(.roundedBorder)
+            Text(tokenLine)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(hasToken ? Color.secondary : Theme.fg(.amber))
                 .fixedSize(horizontal: false, vertical: true)
             if !result.isEmpty {
-                Text(result).font(.callout)
+                Text(result).font(.callout).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Button("Test") { Task { await test() } }
@@ -157,50 +154,49 @@ struct SettingsView: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(busy)
                 Spacer()
-                Button("Forget keys") {
+                Button("Forget key") {
                     KeychainStore.delete()
                     model.forgetServerData()
                     keyText = ""
-                    controlText = ""
-                    result = "Keys removed from the Keychain."
+                    result = "Read key removed from the Keychain."
                     Task { await model.refresh() }
                 }
                 Button("Close") { dismiss() }
             }
         }
         .padding(20)
-        .frame(width: 460)
+        .frame(width: 480)
+    }
+
+    private var tokenLine: String {
+        hasToken
+            ? "The token comes from the Keychain item cc-sessions (Session Monitor's). The app only reads it."
+            : "No Keychain item named cc-sessions. Add Session Monitor's token as a generic password with service cc-sessions."
     }
 
     private func test() async {
         busy = true
         let typed = cleanKey(keyText)
         result = await model.test(url: urlText, key: typed.isEmpty ? (KeychainStore.load() ?? "") : typed)
+        hasToken = SessionKeychain.token() != nil
         busy = false
     }
 
-    /// Checks the URL and both keys before storing anything, so a bad key never leaves a new URL saved.
-    /// A new server drops the old server's data and its control key before a typed one is stored.
+    /// Checks the URLs and the key before storing anything, so a bad key never leaves a new URL saved.
     private func save() async {
         guard BaseURL.normalize(urlText) != nil else {
             result = "Use an https URL, or http://127.0.0.1."
             return
         }
+        let sessionsRaw = sessionsText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard sessionsRaw.isEmpty || BaseURL.normalize(sessionsRaw) != nil else {
+            result = "Use an https URL for the sessions dashboard, or leave it empty."
+            return
+        }
         let typed = cleanKey(keyText)
-        let control = cleanKey(controlText)
         if !typed.isEmpty && typed.count < 32 {
             result = "The read key is too short."
             return
-        }
-        if !control.isEmpty {
-            guard control.count >= 32 else {
-                result = "The control key is too short."
-                return
-            }
-            guard control != (typed.isEmpty ? KeychainStore.load() : typed) else {
-                result = "That is the read key, not the control key."
-                return
-            }
         }
         if !typed.isEmpty {
             guard KeychainStore.save(typed) else {
@@ -211,18 +207,11 @@ struct SettingsView: View {
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         }
         _ = model.saveServer(urlText)
-        if !control.isEmpty {
-            // Storing replaces the old item, so a failure can leave none.
-            guard ControlKey.save(control) else {
-                model.canSave = ControlKey.load() != nil
-                result = "Couldn't store the control key."
-                return
-            }
-            // A new key: nothing queued with the old one is sent with it.
-            model.resetSaves()
-            controlText = ""
-            model.canSave = true
-        }
+        let before = SessionsURL.saved
+        SessionsURL.save(sessionsRaw)
+        if SessionsURL.saved != before { sessions.reset() }
+        sessionsText = SessionsURL.saved?.absoluteString ?? ""
+        hasToken = SessionKeychain.token() != nil
         result = "Saved."
         await model.refresh()
     }
