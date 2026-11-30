@@ -93,7 +93,7 @@ struct MissingV2View: View {
             Text("This server doesn't have Bot Fleet v2 yet")
                 .font(.title)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("GET /api/v1/state returned 404. The address is still the older dashboard, so this window has nothing to show. Avi deploys v2 from his usual place. The menu bar starts counting once that endpoint exists.")
+            Text("GET /api/v1/state returned 404. The address is still the older dashboard, so the Fleet part of this window has nothing to show (the sessions below come from their own dashboard). Avi deploys v2 from his usual place. The menu bar starts counting once that endpoint exists.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {

@@ -76,6 +76,8 @@ final class SessionStore: ObservableObject {
     private var loop: Task<Void, Never>?
     /// Bumped when the URL changes, so a reply for the old dashboard is dropped.
     private var generation = 0
+    /// Bumped only when the dashboard URL changes, so a dismiss answered by the old one is ignored.
+    private var epoch = 0
     private var observers: [NSObjectProtocol] = []
     private let snapshot: Bool
     private let session: URLSession = {
@@ -102,7 +104,9 @@ final class SessionStore: ObservableObject {
         observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
-                self?.poke()
+                // Like activation: no Keychain prompt on wake while setup is missing.
+                guard let self, self.problem != .noToken, self.problem != .notConfigured else { return }
+                self.poke()
             }
         })
         poke()
@@ -150,6 +154,8 @@ final class SessionStore: ObservableObject {
     /// Settings changed the dashboard URL: forget the old dashboard's data and read the new one.
     func reset() {
         generation += 1
+        epoch += 1
+        sending = []
         fails = 0
         doc = nil
         etag = nil
@@ -283,9 +289,11 @@ final class SessionStore: ObservableObject {
         pending[s.id] = !undo
         guard !snapshot else { return }
         sending.insert(s.id)
+        let mine = epoch
         Task { [weak self] in
             guard let self else { return }
             let result = await self.postDismiss(s.id, undo: undo)
+            guard mine == self.epoch else { return }
             self.sending.remove(s.id)
             guard result == .ok else {
                 self.pending[s.id] = nil

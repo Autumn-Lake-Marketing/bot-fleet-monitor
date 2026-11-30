@@ -89,7 +89,7 @@ jobs:
           # Fleet down since launch: the sessions still show.
           grep -F 'fleet=down' shots/slim-down.log
           grep -F 'SESSIONS main=5 recent=3 hidden=1' shots/slim-down.log
-          grep -F 'fleet=down' shots/slim-notv2.log
+          grep -F "NEEDS count=0 | menu=Fleet | This server doesn't have Bot Fleet v2 yet." shots/slim-notv2.log
           grep -F 'SESSIONS main=5 recent=3 hidden=1' shots/slim-notv2.log
           ls -la shots
           for f in shots/*.png; do test -s "$f"; done
