@@ -127,13 +127,13 @@ private struct AccountTile: View {
         if card.useFirst { Pill(text: "Use first", tone: .indigo, uppercase: true) }
     }
 
-    /// "6% weekly", or Cursor's "3.9% Models   22.9% Other".
+    /// "6% weekly", or Cursor's "3.9% Models   22.9% Other". Numbers at Session Monitor 3.3 b20's size (12.5 pt semibold).
     private var numbers: some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             ForEach(Array(card.headline.enumerated()), id: \.offset) { _, meter in
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(meter.used.map(MonitorRules.pct) ?? (meter.noLimit ? "No limit" : "–"))
-                        .font(.system(size: 24, weight: .bold)).monospacedDigit()
+                        .font(.system(size: 12.5, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(meter.signal == .ok ? Theme.text : Theme.fg(meter.signal.tone))
                         .lineLimit(1).minimumScaleFactor(0.7)
                     Text(meter.label == "Weekly" ? "weekly" : meter.label).font(Theme.F.small)
