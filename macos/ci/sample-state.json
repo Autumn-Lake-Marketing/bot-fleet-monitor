@@ -24,7 +24,7 @@
     {
       "account": "leaf",
       "id": "5a3b1e00-0000-4000-8000-000000000002",
-      "name": "Inbox Helper",
+      "name": "Desk Helper",
       "group": "Leaf account",
       "sortIndex": 2,
       "status": "waiting_user",
@@ -88,7 +88,7 @@
     {
       "account": "leaf",
       "id": "5a3b1e00-0000-4000-8000-000000000006",
-      "name": "Receipts Sorter",
+      "name": "Expense Filer",
       "group": "Leaf account",
       "sortIndex": 6,
       "status": "error",
@@ -152,7 +152,7 @@
     {
       "account": "leaf",
       "id": "5a3b1e00-0000-4000-8000-000000000010",
-      "name": "Calendar Keeper",
+      "name": "Agenda Keeper",
       "group": "Leaf account",
       "sortIndex": 10,
       "status": "idle",
@@ -428,19 +428,19 @@
       "bots": [
         {
           "botId": "5a3b1e00-0000-4000-8000-000000000002",
-          "name": "Inbox Helper",
+          "name": "Desk Helper",
           "share": 30,
           "routinesShare": 1
         },
         {
           "botId": "5a3b1e00-0000-4000-8000-000000000006",
-          "name": "Receipts Sorter",
+          "name": "Expense Filer",
           "share": 20,
           "routinesShare": 1
         },
         {
           "botId": "5a3b1e00-0000-4000-8000-000000000010",
-          "name": "Calendar Keeper",
+          "name": "Agenda Keeper",
           "share": 15,
           "routinesShare": 1
         }

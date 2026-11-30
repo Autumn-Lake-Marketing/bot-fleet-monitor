@@ -11,10 +11,8 @@ struct DashboardView: View {
         Group {
             if model.needsSetup {
                 SetupView(model: model)
-            } else if model.problem == .notV2 {
-                MissingV2View(model: model)
             } else if model.state != nil || model.problem != nil {
-                // Fleet down at launch still shows the sessions: they have their own source.
+                // Fleet down at launch (or not v2 yet) still shows the sessions: they have their own source.
                 FleetWindow(model: model, sessions: sessions, state: model.state)
             } else {
                 ConnectingView()
@@ -50,6 +48,8 @@ struct FleetWindow: View {
                         if let state {
                             NeedsYouStrip(items: model.items, now: model.now)
                             AccountsPanel(cards: MonitorRules.accounts(state, now: model.now), now: model.now)
+                        } else if model.problem == .notV2 {
+                            MissingV2View(model: model)
                         } else if let problem = model.problem {
                             ProblemView(model: model, problem: problem)
                         }

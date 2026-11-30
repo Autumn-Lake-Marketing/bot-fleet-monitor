@@ -59,7 +59,7 @@ struct BotFleetApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuView(model: model)
+            MenuView(model: model, sessions: sessions)
         } label: {
             MenuBarLabel(model: model)
         }
@@ -123,6 +123,7 @@ private func openDashboard(_ open: OpenWindowAction) {
 /// strip), each with its account. Clicking one opens its Grok chat.
 private struct MenuView: View {
     @ObservedObject var model: FleetModel
+    let sessions: SessionStore
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -142,7 +143,10 @@ private struct MenuView: View {
                 show()
                 model.showSettings = true
             }
-            Button("Refresh") { Task { await model.refresh() } }
+            Button("Refresh") {
+                sessions.poke()
+                Task { await model.refresh() }
+            }
             Divider()
             Button("Quit Bot Fleet") { NSApplication.shared.terminate(nil) }
         }

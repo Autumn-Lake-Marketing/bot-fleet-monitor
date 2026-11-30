@@ -49,12 +49,14 @@ struct SessionRow: View {
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                 if s.dismissed_at != nil {
                     Button("Restore") { store.dismiss(s, undo: true) }.buttonStyle(.plain).font(.system(size: 12.5)).foregroundStyle(ST.accent).fixedSize()
+                        .disabled(store.sending.contains(s.id))
                 } else {
                     Button { store.dismiss(s, undo: false) } label: {
                         Image(systemName: "xmark").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(ST.text3)
                             .frame(width: 26, height: 26).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).help("Dismiss").accessibilityLabel("Dismiss \(s.title)")
+                    .disabled(store.sending.contains(s.id))
                 }
             }
             .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 10)
@@ -177,6 +179,7 @@ struct SessionCard: View {
                     Link("PR #\(s.pr.map { String(Int($0)) } ?? "") ↗", destination: url).font(.system(size: 13))
                 }
                 Button(s.dismissed_at != nil ? "Undo dismiss" : "Dismiss") { store.dismiss(s, undo: s.dismissed_at != nil) }.controlSize(.small)
+                    .disabled(store.sending.contains(s.id))
             }
             .padding(.bottom, 8)
             HStack(spacing: 10) {

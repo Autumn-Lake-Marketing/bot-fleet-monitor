@@ -3,7 +3,7 @@ import SwiftUI
 
 /// CI preview:
 /// `<app> --snapshot state.json out.png [sessions=sessions.json] [width=1440] [height=900] [dark]
-///  [state=offline|down] [needs=none] [sessions-state=unset|notoken|offline] [open=plan|none|all] [recent]`
+///  [state=offline|down|notv2] [needs=none] [sessions-state=unset|notoken|offline] [open=plan|none|all] [recent]`
 /// renders the real window from a saved GET /api/v1/state reply and a saved GET /api/sessions reply,
 /// prints what it decoded, and exits. Both clocks are frozen at the samples' times, so ages are the
 /// same on every run. No network, no Keychain. Every picture is stamped SAMPLE DATA.
@@ -48,8 +48,10 @@ enum Snapshot {
         SClock.fixed = SFmt.date(doc?.server_time) ?? SFmt.date(doc?.received_at) ?? Fmt.date(state.now)
 
         // `state=offline`: last good data plus the banner. `state=down`: Fleet never answered since launch.
-        let down = option("state") == "down"
-        let problem: FetchProblem? = option("state") == "offline" || down ? .offline("Can't reach the dashboard URL.") : nil
+        // `state=notv2`: the server is still the older dashboard (404).
+        let down = option("state") == "down" || option("state") == "notv2"
+        var problem: FetchProblem? = option("state") == "offline" || down ? .offline("Can't reach the dashboard URL.") : nil
+        if option("state") == "notv2" { problem = .notV2 }
         let model = FleetModel(preview: state, problem: problem)
         if down { model.state = nil }
         var sessionProblem: SessionProblem?

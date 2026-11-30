@@ -59,15 +59,16 @@ jobs:
           "$BIN" --snapshot $STATE shots/slim-sessions-notoken.png width=600 height=900 sessions-state=notoken > /dev/null
           "$BIN" --snapshot $STATE shots/slim-offline.png $SESS width=1440 height=900 state=offline sessions-state=offline > /dev/null
           "$BIN" --snapshot $STATE shots/slim-fleet-down.png $SESS width=1440 height=900 state=down open=none > shots/slim-down.log
+          "$BIN" --snapshot $STATE shots/slim-fleet-notv2.png $SESS width=600 height=1400 state=notv2 open=none > shots/slim-notv2.log
           cat shots/slim.log
           # Needs you: only bots waiting on Avi's answer, both accounts, oldest first; the menu bar counts the same list.
           grep -F 'NEEDS count=2 | menu=2 | 2 need you.' shots/slim.log
-          grep -F 'NEED leaf | Inbox Helper | Rule pilot on 3 bots worked. OK to roll out? | 40m | Open chat · Admin | grokbot://app/v1/agent?id=5a3b1e00-0000-4000-8000-000000000002' shots/slim.log
+          grep -F 'NEED leaf | Desk Helper | Rule pilot on 3 bots worked. OK to roll out? | 40m | Open chat · Admin | grokbot://app/v1/agent?id=5a3b1e00-0000-4000-8000-000000000002' shots/slim.log
           grep -F "NEED work | Garden Planner PM | Wants your review of PR #12 before it goes further | 2m | Open chat · Avi's Work | grokbot://app/v1/agent?id=5a3b1e00-0000-4000-8000-000000000001" shots/slim.log
           test "$(grep -c '^NEED ' shots/slim.log)" = 2
           test "$(grep '^NEED ' shots/slim.log | head -1 | cut -d'|' -f1)" = "NEED leaf "
           # Not counted: replied-after, saved, stuck (both accounts), stale and live working, idle, done, never reported.
-          if grep -E '^NEED .*(Recipe Box|Weather Widget|Photo Sorter|Receipts Sorter|Notes App|Planner Bot|Budget Sheet|Calendar Keeper|Link Demo|Spare Bot)' shots/slim.log; then exit 1; fi
+          if grep -E '^NEED .*(Recipe Box|Weather Widget|Photo Sorter|Expense Filer|Notes App|Planner Bot|Budget Sheet|Agenda Keeper|Link Demo|Spare Bot)' shots/slim.log; then exit 1; fi
           if grep -F '[TEST]' shots/slim.log; then exit 1; fi
           grep -F 'NEEDS count=0 | menu=Fleet | Nothing needs you.' shots/slim-empty.log
           # Accounts strip exactly as on main.
@@ -88,6 +89,8 @@ jobs:
           # Fleet down since launch: the sessions still show.
           grep -F 'fleet=down' shots/slim-down.log
           grep -F 'SESSIONS main=5 recent=3 hidden=1' shots/slim-down.log
+          grep -F 'fleet=down' shots/slim-notv2.log
+          grep -F 'SESSIONS main=5 recent=3 hidden=1' shots/slim-notv2.log
           ls -la shots
           for f in shots/*.png; do test -s "$f"; done
       - name: Verify and zip

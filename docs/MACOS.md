@@ -125,7 +125,7 @@ APP=build/Build/Products/Release/BotFleet.app/Contents/MacOS/BotFleet
 "$APP" --snapshot ci/sample-state.json narrow.png sessions=ci/sample-sessions.json width=600 height=1400 dark
 ```
 
-Options: `sessions=<file>`, `width=`, `height=`, `dark`, `state=offline` (Fleet),
+Options: `sessions=<file>`, `width=`, `height=`, `dark`, `state=offline|down|notv2` (Fleet),
 `sessions-state=unset|notoken|offline`, `needs=none` (Avi has answered everyone), `open=plan|all|none`
 (which session cards start open; default the first running one with a plan), `recent` (open the
 Recent · 7 days fold). It reads only the files you pass; no network, no Keychain.

@@ -124,6 +124,8 @@ struct SettingsView: View {
     /// can bring up a macOS prompt until "Always Allow" is chosen.
     @State private var hasReadKey = false
     @State private var hasToken = false
+    /// False until the first read, so the first paint never claims a key is missing.
+    @State private var checked = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -136,7 +138,7 @@ struct SettingsView: View {
             TextField("https://…", text: $urlText)
                 .textFieldStyle(.roundedBorder)
             Text("Read key")
-            SecureField(hasReadKey ? "Stored in the Keychain" : "Paste the read key", text: $keyText)
+            SecureField(!checked ? "Read key" : hasReadKey ? "Stored in the Keychain" : "Paste the read key", text: $keyText)
                 .textFieldStyle(.roundedBorder)
             Divider().padding(.vertical, 2)
             Text("Sessions").font(.headline)
@@ -145,7 +147,7 @@ struct SettingsView: View {
                 .textFieldStyle(.roundedBorder)
             Text(tokenLine)
                 .font(.caption)
-                .foregroundStyle(hasToken || SessionsURL.saved == nil ? Color.secondary : Theme.fg(.amber))
+                .foregroundStyle(!checked || hasToken || SessionsURL.saved == nil ? Color.secondary : Theme.fg(.amber))
                 .fixedSize(horizontal: false, vertical: true)
             if !result.isEmpty {
                 Text(result).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -178,10 +180,11 @@ struct SettingsView: View {
     private func refreshKeys() {
         hasReadKey = KeychainStore.load() != nil
         hasToken = SessionsURL.saved != nil && SessionKeychain.token() != nil
+        checked = true
     }
 
     private var tokenLine: String {
-        SessionsURL.saved == nil
+        SessionsURL.saved == nil || !checked
             ? "The token comes from the Keychain item cc-sessions (Session Monitor's), checked once a URL is saved."
             : hasToken
             ? "The token comes from the Keychain item cc-sessions (Session Monitor's). The app only reads it."

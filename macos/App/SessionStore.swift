@@ -57,10 +57,17 @@ final class SessionStore: ObservableObject {
     @Published var toast: SessionToast?
     /// Optimistic dismiss (true) / restore (false) until the server agrees.
     @Published var pending: [String: Bool] = [:]
-    /// Sessions with a dismiss or restore POST still on the wire.
-    private var sending: Set<String> = []
+    /// Sessions with a dismiss or restore POST still on the wire. Their ✕ / Restore / Dismiss buttons
+    /// are disabled until it lands, so a second click is never silently dropped.
+    @Published private(set) var sending: Set<String> = []
 
-    var visibility: Visibility = .front { didSet { if visibility == .front && oldValue != .front { poke() } } }
+    /// Coming to the front reads at once, except while setup is missing: with no token each read may
+    /// bring up the Keychain prompt, so only Refresh, Retry and Settings ask again.
+    var visibility: Visibility = .front {
+        didSet {
+            if visibility == .front && oldValue != .front && problem != .noToken && problem != .notConfigured { poke() }
+        }
+    }
     private let tokenProvider: () -> String?
     private let baseProvider: () -> URL?
     private var token: String?
@@ -167,11 +174,14 @@ final class SessionStore: ObservableObject {
 
     func load(force: Bool = false) async {
         guard !snapshot else { return }
-        // A forced read (after a dismiss) replaces one in flight instead of being dropped.
         if loading && !force { return }
-        if force { generation += 1 }
         guard let base = baseProvider(), let url = SessionsURL.endpoint(base, "/api/sessions") else { fail(.notConfigured); return }
         guard let tok = token ?? tokenProvider() else { fail(.noToken); return }
+        // A forced read (after a dismiss) supersedes one in flight; its late reply is dropped.
+        if force {
+            generation += 1
+            loading = false
+        }
         token = tok
         var req = URLRequest(url: url)
         req.setValue(tok, forHTTPHeaderField: "x-vercel-protection-bypass")
@@ -275,11 +285,17 @@ final class SessionStore: ObservableObject {
         sending.insert(s.id)
         Task { [weak self] in
             guard let self else { return }
-            let ok = await self.postDismiss(s.id, undo: undo)
+            let result = await self.postDismiss(s.id, undo: undo)
             self.sending.remove(s.id)
-            if !ok {
+            guard result == .ok else {
                 self.pending[s.id] = nil
-                self.showToast(SessionToast(text: undo ? "Couldn't restore. Try again." : "Couldn't dismiss. Try again.", bad: true))
+                if result == .signIn {
+                    // Same as a rejected read: forget the cached token and say so on the Sessions banner.
+                    self.token = nil
+                    self.fail(.signIn)
+                }
+                let why = result == .signIn ? " The dashboard rejected the cc-sessions token." : " Try again."
+                self.showToast(SessionToast(text: (undo ? "Couldn't restore." : "Couldn't dismiss.") + why, bad: true))
                 return
             }
             if !undo { self.showToast(SessionToast(text: "Dismissed “\(s.title)”", undo: s.id)) }
@@ -294,18 +310,26 @@ final class SessionStore: ObservableObject {
         dismiss(s, undo: true)
     }
 
-    private func postDismiss(_ id: String, undo: Bool) async -> Bool {
+    private enum PostResult { case ok, signIn, failed }
+
+    /// A 200 with Vercel's HTML sign-in page, a redirect (never followed) or 401/403 is a rejected token.
+    private func postDismiss(_ id: String, undo: Bool) async -> PostResult {
         guard let base = baseProvider(), let url = SessionsURL.endpoint(base, "/api/dismiss"),
               let tok = token ?? tokenProvider(),
-              let body = try? JSONSerialization.data(withJSONObject: ["id": id, "undo": undo]) else { return false }
+              let body = try? JSONSerialization.data(withJSONObject: ["id": id, "undo": undo]) else { return .failed }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.httpBody = body
         req.setValue(tok, forHTTPHeaderField: "x-vercel-protection-bypass")
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.setValue("BotFleet-Mac/2.2", forHTTPHeaderField: "User-Agent")
-        guard let (_, resp) = try? await session.data(for: req) else { return false }
-        return (resp as? HTTPURLResponse)?.statusCode == 200
+        guard let (_, resp) = try? await session.data(for: req), let http = resp as? HTTPURLResponse else { return .failed }
+        let html = (http.value(forHTTPHeaderField: "Content-Type") ?? "").contains("html")
+        switch http.statusCode {
+        case 200 where !html: return .ok
+        case 200, 301, 302, 303, 307, 308, 401, 403: return .signIn
+        default: return .failed
+        }
     }
 
     private func showToast(_ t: SessionToast) {
