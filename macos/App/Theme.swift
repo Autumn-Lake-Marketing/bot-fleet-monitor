@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-// Design tokens for the option-8 design (mockups: Focus, Board, Feed). Light values follow the
-// mockups; dark values keep the same hues. Every control here is drawn by SwiftUI (no AppKit
+// Design tokens for the Bot Fleet window. Light values follow the mockups; dark values keep the
+// same hues. Every control here is drawn by SwiftUI (no AppKit
 // buttons), so CI snapshots render it.
 
 extension Color {
@@ -152,22 +152,6 @@ struct Pill: View {
     }
 }
 
-/// "STUCK", "Needs me", "Stale 23m".
-struct StateBadge: View {
-    let row: BotRow
-    let now: Double
-    var uppercase = true
-
-    var body: some View {
-        Pill(text: text, tone: row.state.tone, uppercase: uppercase)
-    }
-
-    private var text: String {
-        if row.state == .stale, let seen = Rules.lastSeenAt(row.bot) { return "Stale \(Fmt.duration(now - seen))" }
-        return row.state.label
-    }
-}
-
 /// Uppercase grey section heading: "UP NEXT", "SAVED FOR LATER · 1".
 struct SectionLabel: View {
     let text: String
@@ -283,35 +267,20 @@ struct PlainRowButtonStyle: ButtonStyle {
 /// Opens the bot's Grok chat (grokbot://app/v1/agent?id=…). The label always names the account,
 /// because the link opens whichever Grok Bot account the app is signed into.
 struct OpenChatButton: View {
-    let bot: Bot
+    let botId: String
+    let name: String
+    let account: FleetAccount
     var compact = false
 
     var body: some View {
         Button {
-            if let url = Rules.openURL(botId: bot.id) { NSWorkspace.shared.open(url) }
+            if let url = Rules.openURL(botId: botId) { NSWorkspace.shared.open(url) }
         } label: {
-            Text("\(Rules.openLabel(bot.account)) ↗").lineLimit(1).fixedSize()
+            Text("\(Rules.openLabel(account)) ↗").lineLimit(1).fixedSize()
         }
         .buttonStyle(PrimaryButtonStyle(compact: compact))
-        .help("Opens \(bot.name) in Grok Bot. Make sure Grok Bot is signed into \(bot.account.label).")
-        .accessibilityLabel("Open \(bot.name) chat in \(bot.account.label)")
-    }
-}
-
-/// Opens an https link (a PR, a CI run) in the default browser.
-struct LinkButton: View {
-    let title: String
-    let url: URL
-    var compact = false
-
-    var body: some View {
-        Button {
-            NSWorkspace.shared.open(url)
-        } label: {
-            Text("\(title) ↗").lineLimit(1).fixedSize()
-        }
-        .buttonStyle(SecondaryButtonStyle(compact: compact))
-        .help(url.absoluteString)
+        .help("Opens \(name) in Grok Bot. Make sure Grok Bot is signed into \(account.label).")
+        .accessibilityLabel("Open \(name) chat in \(account.label)")
     }
 }
 

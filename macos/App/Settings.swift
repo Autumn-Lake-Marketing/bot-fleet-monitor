@@ -1,15 +1,14 @@
 import Foundation
 import Security
 
-// Where the app reads from. The read key, and the optional control key, each live in their own
-// login Keychain item; the URL is not a secret.
+// Where the app reads from. The Fleet read key lives in its own login Keychain item; the URLs
+// are not secrets. The sessions dashboard token is read from Session Monitor's existing
+// `cc-sessions` Keychain item (SessionStore.swift); this app never writes it.
 
 enum KeychainStore {
     static let service = "com.autumnavi.BotFleet"
     /// The read key (GET /api/v1/state).
     static let readAccount = "read-key"
-    /// The optional control key (Save for later only). A separate item, never mixed with the read key.
-    static let controlAccount = "control-key"
 
     static func save(_ secret: String, account: String = readAccount) -> Bool {
         let data = Data(secret.utf8)
@@ -50,14 +49,6 @@ enum KeychainStore {
         ]
         SecItemDelete(query as CFDictionary)
     }
-}
-
-/// The control key: lets the app flip Save for later (POST /api/v1/bots/<account>/<id>/saved) and
-/// nothing else. Optional; without it the Later and Move back buttons are hidden.
-enum ControlKey {
-    static func load() -> String? { KeychainStore.load(account: KeychainStore.controlAccount) }
-    static func save(_ secret: String) -> Bool { KeychainStore.save(secret, account: KeychainStore.controlAccount) }
-    static func delete() { KeychainStore.delete(account: KeychainStore.controlAccount) }
 }
 
 extension Notification.Name {
@@ -101,22 +92,39 @@ enum BaseURL {
         return nil
     }
 
-    /// POST target for Save for later: /api/v1/bots/<account>/<id>/saved, the id percent-encoded.
-    static func savedURL(_ base: URL, account: FleetAccount, botId: String) -> URL? {
-        var allowed = CharacterSet.alphanumerics
-        allowed.insert(charactersIn: "-._~")
-        guard !botId.isEmpty, let id = botId.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+    /// GET /api/v1/state, both accounts.
+    static func stateURL(_ base: URL) -> URL? {
         var root = base.absoluteString
         if root.hasSuffix("/") { root.removeLast() }
-        return URL(string: "\(root)/api/v1/bots/\(account.rawValue)/\(id)/saved")
+        return URL(string: root + "/api/v1/state")
+    }
+}
+
+/// The Session Monitor dashboard (GET /api/sessions, POST /api/dismiss). A Setting, empty until Avi
+/// fills it in, and never hard-coded: this repository is public.
+enum SessionsURL {
+    private static let key = "botfleet.sessionsURL"
+
+    static var saved: URL? {
+        guard let raw = UserDefaults.standard.string(forKey: key) else { return nil }
+        return BaseURL.normalize(raw)
     }
 
-    /// `?account=` narrows only the activity page (the newest 40 events) to one account, as the web
-    /// does; bots, sessions, usage and attention are always both accounts. The server has no "all".
-    static func stateURL(_ base: URL, account: AccountFilter = .all) -> URL? {
+    /// Empty clears it. Otherwise the same rules as the Fleet URL (https, or http on localhost).
+    @discardableResult
+    static func save(_ raw: String) -> Bool {
+        if raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            UserDefaults.standard.removeObject(forKey: key)
+            return true
+        }
+        guard let url = BaseURL.normalize(raw) else { return false }
+        UserDefaults.standard.set(url.absoluteString, forKey: key)
+        return true
+    }
+
+    static func endpoint(_ base: URL, _ path: String) -> URL? {
         var root = base.absoluteString
         if root.hasSuffix("/") { root.removeLast() }
-        let query = account == .all ? "" : "?account=\(account.rawValue)"
-        return URL(string: root + "/api/v1/state" + query)
+        return URL(string: root + path)
     }
 }

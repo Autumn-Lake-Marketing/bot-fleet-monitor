@@ -1,7 +1,7 @@
 import Foundation
 
-// Rules for the Monitor view: account switch signals, Use first, the switch banner, coding
-// sessions and recently used bots. Pure functions over GET /api/v1/state; no I/O here.
+// Rules for the accounts strip: switch signals and Use first. Pure functions over
+// GET /api/v1/state; no I/O here. Unchanged from the Monitor view on main.
 
 /// OK, Near limit (≥ 80%) or Switch now (≥ 90%, or an exhausted 5-hour window).
 enum UsageSignal: Int, Comparable {
@@ -64,51 +64,9 @@ struct AccountCard: Hashable {
 
     var meters: [MonitorMeter] { headline + others }
     var signal: UsageSignal { meters.map(\.signal).max() ?? .ok }
-
-    /// The meter that sets the signal (the fullest one), for the banner.
-    var hottest: MonitorMeter? {
-        meters.filter { !$0.noLimit && $0.used != nil }.max { a, b in
-            (a.signal, a.used ?? 0) < (b.signal, b.used ?? 0)
-        }
-    }
-
-    /// Only Main Claude or Cursor is ever a place to switch to.
-    var canTakeWork: Bool { kind == .mainClaude || kind == .cursor }
-}
-
-/// The slim banner under the top bar while an account is at Switch now.
-struct SwitchBanner: Hashable {
-    /// "Main Claude · 5-hour 96% · resets 7:12 PM", one per hot account.
-    var hot: [String]
-    /// "Use Cursor", "No room on Main Claude or Cursor", or empty when neither is on the strip.
-    var advice: String
-    /// Main Claude or Cursor; nil when neither has room.
-    var target: String?
-
-    var text: String { (["Switch now"] + hot + [advice]).filter { !$0.isEmpty }.joined(separator: " · ") }
-}
-
-/// A row in Recently used.
-struct RecentBot: Hashable {
-    var row: BotRow
-    /// The later of the bot's own reports and any coding session it owns.
-    var lastAt: Double
-    /// One line: its live session, else its summary or step.
-    var line: String
-    var status: String
-    var tone: Tone
-    /// In Needs my attention (not saved): gets the dot.
-    var needsYou: Bool
-
-    var key: String { row.key }
 }
 
 enum MonitorRules {
-    static let sessionWindowMs: Double = 24 * 60 * 60 * 1000
-    static let recentWindowMs: Double = 7 * 24 * 60 * 60 * 1000
-    /// Rows Recently used shows before "Show all".
-    static let recentLimit = 12
-
     // MARK: Accounts
 
     /// Main Claude, Admin Claude, Cursor, Codex, Grok · Work, then Grok · Admin once it has been
@@ -136,25 +94,6 @@ enum MonitorRules {
         if cards[main].signal != .switchNow { return main }
         if let cursor = cards.firstIndex(where: { $0.kind == .cursor }), cards[cursor].signal != .switchNow { return cursor }
         return nil
-    }
-
-    static func banner(_ cards: [AccountCard], now: Double) -> SwitchBanner? {
-        let hot = cards.filter { $0.signal == .switchNow }
-        if hot.isEmpty { return nil }
-        let target = cards.first { $0.useFirst && $0.canTakeWork }?.name
-        let full = cards.filter { $0.canTakeWork && $0.signal == .switchNow }.map(\.name)
-        let advice = target.map { "Use \($0)" } ?? (full.isEmpty ? "" : "No room on \(full.joined(separator: " or "))")
-        return SwitchBanner(hot: hot.map { hotText($0, now: now) }, advice: advice, target: target)
-    }
-
-    /// "Main Claude · 5-hour 96% · resets 7:12 PM".
-    static func hotText(_ card: AccountCard, now: Double) -> String {
-        guard let meter = card.hottest else { return card.name }
-        var parts = [card.name]
-        let label = meter.label == "used" ? "" : "\(meter.label) "
-        parts.append("\(label)\(pct(meter.used ?? 0))")
-        if let reset = meter.resetAt { parts.append("resets \(resetText(reset, now: now))") }
-        return parts.joined(separator: " · ")
     }
 
     /// Strip header: "Switch Main Claude", "Grok · Work near limit", or "No switch needed".
@@ -213,7 +152,7 @@ enum MonitorRules {
         return out
     }
 
-    /// The reset that matters: the hot meter's (the fullest, as in the banner), else the soonest one.
+    /// The reset that matters: the hot meter's (the fullest), else the soonest one.
     private static func reset(_ meters: [MonitorMeter]) -> Double? {
         let hot = meters.filter { $0.signal != .ok && $0.resetAt != nil }
             .max { ($0.signal, $0.used ?? 0) < ($1.signal, $1.used ?? 0) }
@@ -235,146 +174,23 @@ enum MonitorRules {
         if days > 0 && days < 6.5 { return "\(Fmt.reset(at, now: now)) \(Fmt.clock(at))" }
         return Fmt.reset(at, now: now)
     }
+}
 
-    // MARK: Coding sessions
-
-    /// Usage pools coding sessions run on. `tool` is optional in the API; API pools are not coding.
-    private static let codingAccounts: Set<String> = ["claudeMax", "claudeAdmin", "cursor", "cursor-cloud", "codex"]
-
-    /// Coding work: a T3, Claude, Cursor or Codex session (by `tool`, else by account) that is
-    /// active, or ended and started in the last week. A weeks-old session the collector only now
-    /// closed (live data has several, started 16–46 days earlier) is not today's work.
-    static func isCodingWork(_ s: CodingSession, now: Double) -> Bool {
-        (s.tool != nil || codingAccounts.contains(s.account))
-            && (Sessions.isActive(s) || now - s.startedAt < recentWindowMs)
+/// Which meter is which on a usage account (from main's Derived.swift, the parts the strip uses).
+enum Usage {
+    static func isWeekly(_ m: UsageMeter) -> Bool {
+        "\(m.id) \(m.label)".range(of: "week", options: .caseInsensitive) != nil
     }
 
-    /// "5h 32m": start to now while it runs, to its last sign of life once stalled, else to when it ended.
-    static func runtime(_ s: CodingSession, now: Double) -> String {
-        let end: Double
-        switch Sessions.displayStatus(s) {
-        case "stalled": end = activityAt(s)
-        case _ where Sessions.isActive(s): end = now
-        default: end = endedAt(s)
-        }
-        return Fmt.hoursMinutes(end - s.startedAt)
+    static func isFiveHour(_ m: UsageMeter) -> Bool {
+        "\(m.id) \(m.label)".range(of: #"(^|[^a-z0-9])5\s*-?\s*h(our)?s?\b|five[ -]?hour"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
-    /// Coding sessions that are active or ended in the last 24 hours. Active first, then the most
-    /// recently ended.
-    static func sessions(_ d: FleetDerived) -> [CodingSession] {
-        let order = ["running", "in_review", "paused_limit", "stalled"]
-        let keep = (d.sessions + d.orphans).filter { s in
-            isCodingWork(s, now: d.now) && (Sessions.isActive(s) || d.now - endedAt(s) < sessionWindowMs)
-        }
-        return keep.sorted { a, b in
-            let ra = order.firstIndex(of: Sessions.displayStatus(a)) ?? order.count
-            let rb = order.firstIndex(of: Sessions.displayStatus(b)) ?? order.count
-            if ra != rb { return ra < rb }
-            if activityAt(a) != activityAt(b) { return activityAt(a) > activityAt(b) }
-            return a.id < b.id
-        }
-    }
+    static func fiveHour(_ a: UsageAccount) -> UsageMeter? { a.meters.first(where: isFiveHour) }
+    static func weekly(_ a: UsageAccount) -> UsageMeter? { a.meters.first(where: isWeekly) }
 
-    /// When an ended session stopped. Collector rescans touch `updatedAt`, so `finishedAt` wins.
-    static func endedAt(_ s: CodingSession) -> Double { s.finishedAt ?? s.updatedAt }
-
-    /// A session's last sign of life: now-ish while it runs, else when it ended.
-    static func activityAt(_ s: CodingSession) -> Double {
-        Sessions.isActive(s) ? max(s.updatedAt, s.lastSeenAt ?? 0) : endedAt(s)
-    }
-
-    /// Green while live, amber when paused or stalled, red when failed, grey once over.
-    static func sessionTone(_ s: CodingSession) -> Tone {
-        switch Sessions.displayStatus(s) {
-        case "running", "in_review": return .green
-        case "paused_limit", "stalled": return .amber
-        case "failed": return .red
-        default: return .gray
-        }
-    }
-
-    /// The usage pool by the names on the accounts strip.
-    static func poolName(_ s: CodingSession) -> String {
-        switch s.account {
-        case "claudeMax": return "Main Claude"
-        case "claudeAdmin": return "Admin Claude"
-        case "cursor": return "Cursor"
-        case "cursor-cloud": return "Cursor cloud"
-        case "codex": return "Codex"
-        default: return s.account.hasPrefix("claudeApi") ? "API" : s.account
-        }
-    }
-
-    /// "Chief · Chief of Staff" → "Chief".
-    static func shortName(_ name: String) -> String {
-        guard let range = name.range(of: " · ") else { return name }
-        let head = name[..<range.lowerBound].trimmingCharacters(in: .whitespaces)
-        return head.isEmpty ? name : head
-    }
-
-    // MARK: Recently used
-
-    /// Bots by last activity, newest first: the later of the bot's own reports and any coding
-    /// session it owns. Needs-you bots are not pinned; the dot marks them. Bots quiet for a week
-    /// drop off unless they need Avi.
-    static func recentBots(_ d: FleetDerived) -> [RecentBot] {
-        let coding = (d.sessions + d.orphans).filter { isCodingWork($0, now: d.now) }
-        var owned: [String: [CodingSession]] = [:]
-        for s in coding { if let id = s.ownerBotId { owned[id, default: []].append(s) } }
-        let attention = Set(d.attention.map(\.key))
-        var out: [RecentBot] = []
-        for row in d.rows {
-            let mine = (owned[row.bot.id] ?? []).filter { d.owner(of: $0)?.key == row.key }
-            let own = [row.bot.statusAt, row.bot.lastReportAt, row.bot.summaryAt].compactMap { $0 }.max()
-            let latestSession = mine.max { activityAt($0) < activityAt($1) }
-            let sessionAt = latestSession.map(activityAt)
-            guard let lastAt = [own, sessionAt].compactMap({ $0 }).max() else { continue }
-            let needsYou = attention.contains(row.key)
-            if d.now - lastAt > recentWindowMs && !needsYou { continue }
-            let live = mine.filter(Sessions.isLive).max { activityAt($0) < activityAt($1) }
-            let held = mine.filter { Sessions.isActive($0) && !Sessions.isLive($0) }.max { activityAt($0) < activityAt($1) }
-            let sessionNewer = (sessionAt ?? 0) > (own ?? 0)
-            var line = ownLine(row, d: d)
-            if !needsYou, let session = live ?? held ?? (sessionNewer ? latestSession : nil) {
-                line = Sessions.cleanTitle(session.title)
-            }
-            let (status, tone) = statusLabel(row, needsYou: needsYou, live: live != nil, held: held,
-                                             ended: sessionNewer && live == nil && held == nil ? latestSession : nil)
-            out.append(RecentBot(row: row, lastAt: lastAt, line: line, status: status, tone: tone, needsYou: needsYou))
-        }
-        return out.sorted { a, b in
-            if a.lastAt != b.lastAt { return a.lastAt > b.lastAt }
-            return a.key < b.key
-        }
-    }
-
-    /// The bot's own line: its summary when that is newer than its step, else the step.
-    /// No "[TEST]" prefix and no "No update for …" lead-in (the Stale chip says that).
-    private static func ownLine(_ row: BotRow, d: FleetDerived) -> String {
-        let step = row.bot.step.map(Rules.clean).flatMap { $0.isEmpty ? nil : $0 } ?? row.step
-        let summary = d.oneLine(row)
-        let summaryIsNewer = (row.bot.summaryAt ?? 0) >= (row.bot.statusAt ?? 0)
-        return summaryIsNewer && summary != row.step ? Rules.clean(summary) : step
-    }
-
-    /// Needs you, Stuck or Stale; else Live, a held session's status (Paused · limit, Stalled),
-    /// Saved, the status of an ended session newer than the bot's own report (Finished, Failed,
-    /// Stopped), Live for a bot reporting working, or Idle.
-    private static func statusLabel(_ row: BotRow, needsYou: Bool, live: Bool, held: CodingSession?,
-                                    ended: CodingSession?) -> (String, Tone) {
-        if needsYou {
-            switch row.state {
-            case .error: return ("Stuck", .red)
-            case .stale: return ("Stale", .amber)
-            default: return ("Needs you", .amber)
-            }
-        }
-        if live { return ("Live", .green) }
-        if let held { return (Sessions.statusLabel(held), sessionTone(held)) }
-        if row.bot.savedAt != nil { return ("Saved", .violet) }
-        if let ended { return (Sessions.statusLabel(ended), sessionTone(ended)) }
-        if row.state == .working { return ("Live", .green) }
-        return ("Idle", .gray)
+    /// The meter that drives the big number: the 5-hour window, else the first non-weekly meter.
+    static func primary(_ a: UsageAccount) -> UsageMeter? {
+        fiveHour(a) ?? a.meters.first { !isWeekly($0) } ?? a.meters.first
     }
 }
