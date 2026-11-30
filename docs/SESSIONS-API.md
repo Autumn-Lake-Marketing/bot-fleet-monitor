@@ -12,8 +12,8 @@ Nothing here wakes or messages a bot. The Worker still has no cron and makes no 
 Generate all of them outside the repo (values are never printed):
 
 ```sh
-mkdir -m 700 -p /workspace/bot-fleet-monitor-secrets
-node scripts/gen-secrets.mjs --dir /workspace/bot-fleet-monitor-secrets
+mkdir -m 700 -p $SECRETS_DIR
+node scripts/gen-secrets.mjs --dir $SECRETS_DIR
 ```
 
 | File | Secret | Who presents it | Can do |
@@ -63,7 +63,7 @@ Auth: `Authorization: Bearer <INGEST_KEY_SESSIONS>`. Body cap 256 KB, at most 20
       "updatedAt": 1764003600000,
       "finishedAt": null,
       "limitReset": null,
-      "ownerBotId": "b0642d5e-4aaf-41e7-9c15-637f06e15398",
+      "ownerBotId": "00000000-0000-4000-8000-000000000001",
       "ownerName": "Comment Reply App",
       "account": "claudeMax",
       "prUrl": "https://github.com/org/repo/pull/31",
@@ -175,7 +175,7 @@ Body cap 64 KB, at most 200 bots.
   "resetAt": 1764300000000,
   "asOf": 1764290000000,
   "bots": [
-    { "botId": "b0642d5e-4aaf-41e7-9c15-637f06e15398", "name": "Chief", "share": 22, "routinesShare": 4 }
+    { "botId": "00000000-0000-4000-8000-000000000001", "name": "Chief", "share": 22, "routinesShare": 4 }
   ]
 }
 ```
@@ -200,7 +200,7 @@ A bot's symbol is its Grok Bot look (`avatarShape` / `avatarColor` in its `profi
 There is no image and no separate endpoint: the bot's normal status report may carry it.
 
 ```json
-{ "botId": "b0642d5e-4aaf-41e7-9c15-637f06e15398", "status": "working", "step": "Drafting", "avatar": { "shape": "blob", "color": "black" } }
+{ "botId": "00000000-0000-4000-8000-000000000001", "status": "working", "step": "Drafting", "avatar": { "shape": "blob", "color": "black" } }
 ```
 
 | Field | Rule |
@@ -231,7 +231,7 @@ node scripts/avatar-backfill.mjs --account leaf --roster leaf-roster.json   # Le
 #   node scripts/avatar-backfill.mjs --send
 ```
 
-It reads `<agents-dir>/<id>/profile.json` (default `/home/box/agent-data/agents`, change with
+It reads `<agents-dir>/<id>/profile.json` (the bot host's agents folder by default; change with
 `--agents-dir`) for each roster bot and skips bots with no look set. `BOT_FLEET_KEY_FILE` is a
 path; the key is read from the file and never printed. Output is HTTP status codes only.
 
@@ -288,7 +288,7 @@ Auth: `Authorization: Bearer <CONTROL_KEY>` only. A cookie does not work here, a
 key works nowhere else. `<account>` is `work` or `leaf`; `<id>` is the bot id (URL-encoded).
 
 ```http
-POST /api/v1/bots/work/b0642d5e-4aaf-41e7-9c15-637f06e15398/saved
+POST /api/v1/bots/work/00000000-0000-4000-8000-000000000001/saved
 Authorization: Bearer bfc_…
 Content-Type: application/json
 
