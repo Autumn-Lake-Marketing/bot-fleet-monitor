@@ -11,10 +11,8 @@ struct NeedsYouStrip: View {
         if items.isEmpty {
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.circle").font(.system(size: 12, weight: .semibold))
-                Text("Nothing needs you").font(Theme.F.small)
-                if width != .narrow {
-                    Text("· no bot on Avi's Work or Admin is waiting on your answer").font(Theme.F.small).lineLimit(1)
-                }
+                Text(width == .narrow ? "Nothing needs you" : "Nothing needs you · no bot on Avi's Work or Admin is waiting on your answer")
+                    .font(Theme.F.small).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Theme.text3)

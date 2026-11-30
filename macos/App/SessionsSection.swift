@@ -47,6 +47,7 @@ struct SessionsSection: View {
     /// b20's header line, now on the section: "3 running · 🔍 1 in review · updated 5:48 PM".
     private var meta: String {
         guard let d = store.doc else {
+            if store.problem == .notConfigured || store.problem == .noToken { return "Not set up" }
             if store.problem != nil { return "Not connected" }
             return store.noData ? "No data yet" : "Loading…"
         }
