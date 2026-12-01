@@ -2,7 +2,7 @@
 
 Bots do not call these. `docs/BOT-RULE.md` is unchanged for bot reports. A collector on the
 box pushes coding sessions and pool usage with its own key. Each Grok Bot account pushes its
-own plan usage with the key it already has. The Mac app reads with a key that cannot write,
+own plan usage with its own key (`work` and `leaf` reuse their bot-report keys; `personal` and `workteam` have grok-usage-only keys). The Mac app reads with a key that cannot write,
 and can hold a second key whose only power is Save for later / Move back.
 
 Nothing here wakes or messages a bot. The Worker still has no cron and makes no outbound calls.
@@ -20,17 +20,19 @@ node scripts/gen-secrets.mjs --dir $SECRETS_DIR
 | --- | --- | --- | --- |
 | `ingest-key-work` | `INGEST_KEY_WORK` | Avi's Work bots, and that account's Grok-usage push | Bot reports for `work`, `POST /ingest/v1/grok-usage` with `"account":"work"` |
 | `ingest-key-leaf` | `INGEST_KEY_LEAF` | Admin bots, and that account's Grok-usage push | Bot reports for `leaf`, `POST /ingest/v1/grok-usage` with `"account":"leaf"` |
+| `ingest-key-personal` | `INGEST_KEY_PERSONAL` | Personal Grok Bot | `POST /ingest/v1/grok-usage` with `"account":"personal"` only |
+| `ingest-key-workteam` | `INGEST_KEY_WORKTEAM` | Work team Grok Bot | `POST /ingest/v1/grok-usage` with `"account":"workteam"` only |
 | `ingest-key-sessions` | `INGEST_KEY_SESSIONS` | The box collector | `POST /ingest/v1/sessions` and `POST /ingest/v1/usage` only |
 | `read-key` | `READ_KEY` | The Mac app | `GET /api/v1/state` only |
 | `control-key` | `CONTROL_KEY` | The Mac app (optional second key) | `POST /api/v1/bots/<account>/<id>/saved` only |
 
-Prefixes are `bfw_`, `bfl_`, `bfs_`, `bfr_`, `bfc_` plus 32 random bytes. A key shorter than 32
+Prefixes are `bfw_`, `bfl_`, `bfp_`, `bft_`, `bfs_`, `bfr_`, `bfc_` plus 32 random bytes. A key shorter than 32
 characters is treated as missing. If any two configured secrets are the same string, every
 bearer token is rejected. Comparison is SHA-256, constant time. Keys are never logged and
 never stored in the Durable Object.
 
 A wrong key is `401` and the body does not echo the token. A bot key cannot read state, post
-sessions, or post usage. The sessions key cannot post a bot report or Grok usage. The read
+sessions, or post usage. The personal and workteam keys can only post Grok usage for their own account; they cannot post bot reports, sessions or usage. The sessions key cannot post a bot report or Grok usage. The read
 key cannot post anything and cannot call `/api/fleet`, `/api/activity` or `/api/bots/…`.
 The control key cannot read state, post reports, sessions or usage, or call any dashboard
 route; it only flips Save for later. No other key can use the control route (`403`).
@@ -103,7 +105,7 @@ Auth: `Authorization: Bearer <INGEST_KEY_SESSIONS>`. Body cap 256 KB, at most 20
 | `attentionReason` | Optional `paused_limit`, `stalled`, or `pr_ready`. An FYI badge on the coding-session row only. It never puts a bot into Needs my attention. |
 
 There is no `pool` field. Unknown fields are `400`. Anything that looks like a credential
-(`ghp_`, `sk-`, `xoxb-`, `AKIA`, `bfw_`/`bfl_`/`bfs_`/`bfr_`/`bfc_`, a private key, `Bearer` plus a
+(`ghp_`, `sk-`, `xoxb-`, `AKIA`, `bfw_`/`bfl_`/`bfp_`/`bft_`/`bfs_`/`bfr_`/`bfc_`, a private key, `Bearer` plus a
 token) is `400` `secret_rejected`. The value is not stored and not echoed.
 
 `200 {"ok":true,"count":N}`. These rows never change a bot's status, never write an activity
@@ -163,9 +165,9 @@ secret rule applies. `200 {"ok":true,"count":N}`.
 
 ## POST /ingest/v1/grok-usage
 
-Uses the **account** key, not the sessions key. Work key can only write `"account":"work"`.
-Admin key can only write `"account":"leaf"`. A mismatch is `403`. One account's report does
-not replace the other. 12 per account per minute, and it does not spend the bot-report budget.
+Uses an **account** key, not the sessions key. Work, Admin (leaf), personal and workteam
+keys can only write their own `"account"`. A mismatch is `403`. One account's report does
+not replace another. 12 per account per minute, and it does not spend the bot-report budget.
 Body cap 64 KB, at most 200 bots.
 
 ```json

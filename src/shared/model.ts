@@ -3,6 +3,20 @@
 export const ACCOUNTS = ["work", "leaf"] as const;
 export type Account = (typeof ACCOUNTS)[number];
 
+/** Grok plan-usage accounts. `work` and `leaf` also have bot rosters; `personal` and `workteam` are grok-usage only. */
+export const GROK_ACCOUNTS = ["work", "leaf", "personal", "workteam"] as const;
+export type GrokAccount = (typeof GROK_ACCOUNTS)[number];
+export const GROK_ACCOUNT_ORDER: Record<GrokAccount, number> = {
+  work: 0,
+  leaf: 1,
+  personal: 2,
+  workteam: 3,
+};
+
+export function isGrokAccount(value: string): value is GrokAccount {
+  return (GROK_ACCOUNTS as readonly string[]).includes(value);
+}
+
 /** Names shown in the UI. Internal ids stay `work` and `leaf`. */
 export const ACCOUNT_LABEL: Record<Account, string> = {
   work: "Avi's Work",
@@ -204,7 +218,7 @@ export interface GrokBotUsage {
 }
 
 export interface GrokUsage {
-  account: Account;
+  account: GrokAccount;
   pctUsed: number;
   resetAt: number | null;
   /** When the Worker received this report (ms). */

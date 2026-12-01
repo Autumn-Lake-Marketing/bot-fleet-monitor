@@ -79,7 +79,9 @@ struct UsageAccount: Decodable, Hashable {
 }
 
 struct GrokUsage: Decodable, Hashable {
-    var account: FleetAccount
+    /// Fleet grok account id (`work`, `leaf`, `personal`, `workteam`, …). Unknown ids are kept
+    /// so a newer Worker cannot blank the whole grok list; the accounts strip only shows work/leaf.
+    var account: String
     var pctUsed: Double
     var resetAt: Double?
 }

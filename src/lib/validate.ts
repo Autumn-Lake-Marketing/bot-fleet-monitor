@@ -14,6 +14,7 @@ import {
   USAGE_VERIFIED,
   WORK_GROUPS,
   type Account,
+  type GrokAccount,
   type AttentionReason,
   type BotAvatar,
   type CodingSession,
@@ -255,7 +256,7 @@ export interface UsagePayload {
 }
 
 export interface GrokUsagePayload {
-  account: Account;
+  account: GrokAccount;
   pctUsed: number;
   resetAt: number | null;
   /** When the pusher read the numbers; null means "now" (the receive time). */
@@ -625,7 +626,7 @@ function parseGrokBot(raw: unknown, index: number): GrokBotUsage {
   };
 }
 
-export function parseGrokUsagePayload(raw: unknown, account: Account): GrokUsagePayload {
+export function parseGrokUsagePayload(raw: unknown, account: GrokAccount): GrokUsagePayload {
   const obj = objectBody(raw);
   onlyFields(obj, ["account", "pctUsed", "resetAt", "asOf", "bots"], "grok-usage");
   if (!("resetAt" in obj)) throw bad('"resetAt" is required');

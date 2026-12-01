@@ -80,8 +80,8 @@ enum MonitorRules {
         if let a = byId["claudeAdmin"] { cards.append(windowed(a, kind: .adminClaude, name: "Admin Claude", now: now)) }
         if let a = byId["cursor"] { cards.append(cursor(a, now: now)) }
         if let a = byId["codex"] { cards.append(windowed(a, kind: .codex, name: "Codex", now: now)) }
-        if let g = state.grok.first(where: { $0.account == .work }) { cards.append(grok(g, kind: .grokWork, name: "Grok · Work", now: now)) }
-        if let g = state.grok.first(where: { $0.account == .leaf }) { cards.append(grok(g, kind: .grokAdmin, name: "Grok · Admin", now: now)) }
+        if let g = state.grok.first(where: { $0.account == "work" }) { cards.append(grok(g, kind: .grokWork, name: "Grok · Work", now: now)) }
+        if let g = state.grok.first(where: { $0.account == "leaf" }) { cards.append(grok(g, kind: .grokAdmin, name: "Grok · Admin", now: now)) }
         cards = cards.filter { card in card.meters.contains { $0.used != nil || $0.noLimit } }
         if let i = useFirstIndex(cards) { cards[i].useFirst = true }
         return cards

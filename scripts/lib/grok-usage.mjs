@@ -88,7 +88,9 @@ function resolve(entry, index) {
 export function buildGrokUsage(snapshot, rosterBots) {
   if (typeof snapshot !== "object" || snapshot === null || Array.isArray(snapshot)) throw bad("Snapshot must be a JSON object");
   const { account } = snapshot;
-  if (account !== "work" && account !== "leaf") throw bad('"account" must be "work" or "leaf"');
+  if (account !== "work" && account !== "leaf" && account !== "personal" && account !== "workteam") {
+    throw bad('"account" must be "work", "leaf", "personal" or "workteam"');
+  }
   if (typeof snapshot.pctUsed !== "number" || !Number.isFinite(snapshot.pctUsed)) throw bad('"pctUsed" must be a number');
   if (!Array.isArray(snapshot.bots)) throw bad('"bots" must be an array');
   const resetAt = toMillis(snapshot.resetAt, "resetAt");

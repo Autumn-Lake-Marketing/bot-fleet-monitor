@@ -14,6 +14,9 @@ import {
   WORK_GROUPS,
   accountLabel,
   type Account,
+  type GrokAccount,
+  GROK_ACCOUNT_ORDER,
+  isGrokAccount,
   type ActivityItem,
   type ActivityPage,
   type AttentionItem,
@@ -603,7 +606,7 @@ export class FleetStore extends DurableObject<Env> {
     return { ok: true };
   }
 
-  replaceGrokUsage(account: Account, payload: GrokUsagePayload): { ok: true } | { ok: false; retryAfterSec: number } {
+  replaceGrokUsage(account: GrokAccount, payload: GrokUsagePayload): { ok: true } | { ok: false; retryAfterSec: number } {
     const now = Date.now();
     const limit = this.hitRateLimit(`grok:${account}`, LIMITS.grokUsagePerMinute, 60_000, now);
     if (!limit.ok) return { ok: false, retryAfterSec: limit.retryAfterSec };
@@ -747,7 +750,7 @@ export class FleetStore extends DurableObject<Env> {
       .toArray();
     const out: GrokUsage[] = [];
     for (const row of rows) {
-      if (row.account !== "work" && row.account !== "leaf") continue;
+      if (!isGrokAccount(row.account)) continue;
       let bots: GrokBotUsage[] = [];
       try {
         const parsed = JSON.parse(row.bots_json) as unknown;
@@ -769,7 +772,7 @@ export class FleetStore extends DurableObject<Env> {
         bots,
       });
     }
-    return out.sort((a, b) => (a.account === "work" ? 0 : 1) - (b.account === "work" ? 0 : 1));
+    return out.sort((a, b) => GROK_ACCOUNT_ORDER[a.account] - GROK_ACCOUNT_ORDER[b.account]);
   }
 
   botDetail(account: Account, id: string): BotDetail | null {

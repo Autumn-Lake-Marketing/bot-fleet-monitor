@@ -129,6 +129,11 @@ describe("Grok usage pusher", () => {
     expect(toMillis(null, "x")).toBeNull();
     const { body } = buildGrokUsage({ account: "leaf", pctUsed: 3, resetAt: 1_764_300_000, bots: [] }, ROSTER);
     expect(body).toEqual({ account: "leaf", pctUsed: 3, resetAt: 1_764_300_000_000, bots: [] });
+
+    for (const account of ["personal", "workteam"] as const) {
+      const built = buildGrokUsage({ account, pctUsed: 7, resetAt: null, bots: [] }, ROSTER);
+      expect(built.body).toEqual({ account, pctUsed: 7, resetAt: null, bots: [] });
+    }
   });
 
   it("stays under the Worker's bot cap, folding the smallest into Other", () => {

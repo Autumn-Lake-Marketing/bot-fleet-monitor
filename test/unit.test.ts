@@ -274,6 +274,8 @@ describe("sanitize", () => {
       "xoxb-1234567890-abcdefghij",
       "AKIAABCDEFGHIJKLMNOP",
       "bfw_abcdefghijklmnopqrstuvwxyz012345",
+      "bfp_abcdefghijklmnopqrstuvwxyz012345",
+      "bft_abcdefghijklmnopqrstuvwxyz012345",
       "bfs_abcdefghijklmnopqrstuvwxyz012345",
       "bfr_abcdefghijklmnopqrstuvwxyz012345",
       "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----",

@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { accountForKey, classifyKey, parsePasswordHash, sha256Hex, verifyPassword } from "../src/lib/auth";
-import { BASE, CONTROL_KEY, LEAF_KEY, READ_KEY, SESSIONS_KEY, TEST_PASSWORD, WORK_KEY } from "./fixtures";
+import { BASE, CONTROL_KEY, LEAF_KEY, PERSONAL_KEY, READ_KEY, SESSIONS_KEY, TEST_PASSWORD, WORK_KEY, WORKTEAM_KEY } from "./fixtures";
 import { CHIEF, call, detail, findBot, fleet, freshStore, ingest, login, nextIp, sessionCookie, sql } from "./helpers";
 
 beforeEach(freshStore);
@@ -211,6 +211,34 @@ describe("ingest write keys", () => {
     }
     // Same check with surrounding whitespace (secrets are trimmed before comparing).
     expect(await classifyKey(READ_KEY, { ...others, CONTROL_KEY: ` ${READ_KEY}\n` })).toBeNull();
+  });
+
+  it("personal and workteam keys are grok-usage roles, not roster accounts", async () => {
+    expect(await classifyKey(PERSONAL_KEY, env)).toBe("personal");
+    expect(await classifyKey(WORKTEAM_KEY, env)).toBe("workteam");
+    expect(await accountForKey(PERSONAL_KEY, env)).toBeNull();
+    expect(await accountForKey(WORKTEAM_KEY, env)).toBeNull();
+    expect(await classifyKey(PERSONAL_KEY, { ...env, INGEST_KEY_PERSONAL: undefined })).toBeNull();
+    expect(await classifyKey(WORKTEAM_KEY, { ...env, INGEST_KEY_WORKTEAM: undefined })).toBeNull();
+    expect(await classifyKey("bfp_short", { ...env, INGEST_KEY_PERSONAL: "bfp_short" })).toBeNull();
+  });
+
+  it("a personal or workteam key equal to any other key rejects every key", async () => {
+    const others = {
+      INGEST_KEY_WORK: WORK_KEY,
+      INGEST_KEY_LEAF: LEAF_KEY,
+      INGEST_KEY_SESSIONS: SESSIONS_KEY,
+      READ_KEY,
+      CONTROL_KEY,
+    };
+    for (const secret of ["INGEST_KEY_PERSONAL", "INGEST_KEY_WORKTEAM"] as const) {
+      for (const [name, value] of Object.entries(others)) {
+        const config = { ...others, INGEST_KEY_PERSONAL: PERSONAL_KEY, INGEST_KEY_WORKTEAM: WORKTEAM_KEY, [secret]: value };
+        for (const key of [...Object.values(others), PERSONAL_KEY, WORKTEAM_KEY]) {
+          expect(await classifyKey(key, config), `${secret} == ${name}`).toBeNull();
+        }
+      }
+    }
   });
 });
 

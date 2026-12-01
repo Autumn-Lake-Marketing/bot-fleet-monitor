@@ -10,6 +10,7 @@ import {
   SESSION_TTL_MS,
   bearerToken,
   classifyKey,
+  isGrokUsageRole,
   clearSessionCookie,
   isSameOriginPost,
   isWellFormedSessionToken,
@@ -156,10 +157,15 @@ async function handleIngest(request: Request, env: Env, kind: string): Promise<R
   }
 
   // The read key is not a write key. The sessions key is not an account key.
+  // personal and workteam keys may only post grok-usage.
   const role = await classifyKey(bearerToken(request), env);
   const snapshot = kind === "sessions" || kind === "usage";
   const grok = kind === "grok-usage";
-  const allowed = snapshot ? role === "sessions" : grok ? role === "work" || role === "leaf" : role === "work" || role === "leaf";
+  const allowed = snapshot
+    ? role === "sessions"
+    : grok
+      ? isGrokUsageRole(role)
+      : role === "work" || role === "leaf";
   if (!allowed || role === null || role === "read") {
     log({ evt: "ingest", kind, result: "unauthorized", status: 401 });
     return apiError(401, "unauthorized", "Missing or invalid write key", { "WWW-Authenticate": "Bearer" });
@@ -184,7 +190,11 @@ async function handleIngest(request: Request, env: Env, kind: string): Promise<R
       return json({ ok: true, count: payload.accounts.length });
     }
     if (kind === "grok-usage") {
-      const account = role === "leaf" ? "leaf" : "work";
+      if (!isGrokUsageRole(role)) {
+        log({ evt: "ingest", kind, result: "unauthorized", status: 401 });
+        return apiError(401, "unauthorized", "Missing or invalid write key", { "WWW-Authenticate": "Bearer" });
+      }
+      const account = role;
       const payload = parseGrokUsagePayload(parsed.raw, account);
       const saved = await store(env).replaceGrokUsage(account, payload);
       if (!saved.ok) return snapshotLimited(account, bytes, saved.retryAfterSec);
