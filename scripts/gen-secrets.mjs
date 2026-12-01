@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Generates the dashboard password (+ its PBKDF2 hash), the ingest write keys
-// (work, Admin/leaf, sessions), the read-only key and the Mac app's control key
+// (work, Admin/leaf, personal, workteam, sessions), the read-only key and the Mac app's control key
 // into a private directory OUTSIDE the repo. Files are mode 600. Values are never
 // printed; only file names are.
 //
@@ -58,13 +58,15 @@ const files = {
   "dashboard-password.hash": hashPassword(password, iterations),
   "ingest-key-work": generateKey("bfw"),
   "ingest-key-leaf": generateKey("bfl"),
+  "ingest-key-personal": generateKey("bfp"),
+  "ingest-key-workteam": generateKey("bft"),
   "ingest-key-sessions": generateKey("bfs"),
   "read-key": generateKey("bfr"),
   "control-key": generateKey("bfc"),
 };
 
 // --only writes a single key file. The password and its hash always go together.
-const KEY_FILES = ["ingest-key-work", "ingest-key-leaf", "ingest-key-sessions", "read-key", "control-key"];
+const KEY_FILES = ["ingest-key-work", "ingest-key-leaf", "ingest-key-personal", "ingest-key-workteam", "ingest-key-sessions", "read-key", "control-key"];
 if (process.argv.includes("--only") && (only === undefined || !KEY_FILES.includes(only))) {
   console.error(`--only must be one of: ${KEY_FILES.join(", ")}`);
   process.exit(2);

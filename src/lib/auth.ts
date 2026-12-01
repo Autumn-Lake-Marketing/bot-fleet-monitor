@@ -94,6 +94,8 @@ export async function verifyPassword(attempt: string, stored: string | undefined
 export interface KeyEnv {
   INGEST_KEY_WORK?: string;
   INGEST_KEY_LEAF?: string;
+  INGEST_KEY_PERSONAL?: string;
+  INGEST_KEY_WORKTEAM?: string;
   INGEST_KEY_SESSIONS?: string;
   READ_KEY?: string;
   CONTROL_KEY?: string;
@@ -103,7 +105,14 @@ export interface KeyEnv {
  * `control` is the Mac app's Save-for-later key: it may only call
  * POST /api/v1/bots/<account>/<id>/saved. It cannot read or report anything.
  */
-export type KeyRole = "work" | "leaf" | "sessions" | "read" | "control";
+export type KeyRole = "work" | "leaf" | "personal" | "workteam" | "sessions" | "read" | "control";
+
+/** Roles that may POST /ingest/v1/grok-usage. personal and workteam cannot post bot reports. */
+export const GROK_USAGE_ROLES: readonly KeyRole[] = ["work", "leaf", "personal", "workteam"];
+
+export function isGrokUsageRole(role: KeyRole | null): role is "work" | "leaf" | "personal" | "workteam" {
+  return role !== null && (GROK_USAGE_ROLES as readonly string[]).includes(role);
+}
 
 function usableKey(value: string | undefined): string | null {
   const key = value?.trim();
@@ -111,7 +120,15 @@ function usableKey(value: string | undefined): string | null {
 }
 
 function configuredSecrets(env: KeyEnv): string[] {
-  return [env.INGEST_KEY_WORK, env.INGEST_KEY_LEAF, env.INGEST_KEY_SESSIONS, env.READ_KEY, env.CONTROL_KEY]
+  return [
+    env.INGEST_KEY_WORK,
+    env.INGEST_KEY_LEAF,
+    env.INGEST_KEY_PERSONAL,
+    env.INGEST_KEY_WORKTEAM,
+    env.INGEST_KEY_SESSIONS,
+    env.READ_KEY,
+    env.CONTROL_KEY,
+  ]
     .map(usableKey)
     .filter((key): key is string => key !== null);
 }
@@ -137,6 +154,8 @@ export async function classifyKey(presented: string | null, env: KeyEnv): Promis
   const roles: [KeyRole, string | null][] = [
     ["work", usableKey(env.INGEST_KEY_WORK)],
     ["leaf", usableKey(env.INGEST_KEY_LEAF)],
+    ["personal", usableKey(env.INGEST_KEY_PERSONAL)],
+    ["workteam", usableKey(env.INGEST_KEY_WORKTEAM)],
     ["sessions", usableKey(env.INGEST_KEY_SESSIONS)],
     ["read", usableKey(env.READ_KEY)],
     ["control", usableKey(env.CONTROL_KEY)],
@@ -151,9 +170,9 @@ export async function classifyKey(presented: string | null, env: KeyEnv): Promis
 }
 
 /**
- * Maps a presented write key to its account. The sessions, read and control keys
- * are not accounts. If any two configured secrets are identical, every key is
- * rejected.
+ * Maps a presented write key to its bot-roster account. The personal, workteam,
+ * sessions, read and control keys are not roster accounts. If any two configured
+ * secrets are identical, every key is rejected.
  */
 export async function accountForKey(presented: string | null, env: KeyEnv): Promise<Account | null> {
   const role = await classifyKey(presented, env);

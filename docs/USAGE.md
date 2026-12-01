@@ -75,6 +75,8 @@ Who does it:
 | --- | --- | --- | --- | --- |
 | Avi's Work | Session Monitor, on this box | `work` | `$SECRETS_DIR/ingest-key-work` | `docs/roster-seed.json` |
 | Admin | Leaf bot, on its own machine | `leaf` | that machine's copy of `ingest-key-leaf` | `--roster` with the Admin bots (they are not in the seed) |
+| Personal | that account's Grok Bot, on its own machine | `personal` | that machine's copy of `ingest-key-personal` | grok-usage only; no bot roster |
+| Work team | that account's Grok Bot, on its own machine | `workteam` | that machine's copy of `ingest-key-workteam` | grok-usage only; no bot roster |
 
 The key file is a path; the pusher reads it and never prints it. Never paste a key into a
 snapshot file, a chat or a command line. `asOf` goes out in `grok[]` so the Mac app can show

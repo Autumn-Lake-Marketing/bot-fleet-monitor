@@ -48,6 +48,8 @@ S=$SECRETS_DIR
 npx wrangler secret put DASHBOARD_PASSWORD_HASH < "$S/dashboard-password.hash"
 npx wrangler secret put INGEST_KEY_WORK         < "$S/ingest-key-work"
 npx wrangler secret put INGEST_KEY_LEAF         < "$S/ingest-key-leaf"
+npx wrangler secret put INGEST_KEY_PERSONAL     < "$S/ingest-key-personal"
+npx wrangler secret put INGEST_KEY_WORKTEAM     < "$S/ingest-key-workteam"
 npx wrangler secret put INGEST_KEY_SESSIONS     < "$S/ingest-key-sessions"
 npx wrangler secret put READ_KEY                < "$S/read-key"
 npx wrangler secret put CONTROL_KEY             < "$S/control-key"
@@ -57,8 +59,7 @@ npx wrangler secret put CONTROL_KEY             < "$S/control-key"
 `POST /ingest/v1/usage`. `READ_KEY` is the Mac app's read-only key for `GET /api/v1/state`.
 `CONTROL_KEY` is the Mac app's optional second key: it can only call
 `POST /api/v1/bots/<account>/<id>/saved` (Save for later / Move back) and nothing else.
-Grok plan usage uses the existing work or Admin (leaf) key, not a new one. All six secrets
-must differ. The Worker refuses every login while `DASHBOARD_PASSWORD_HASH` is missing or
+Grok plan usage uses the work or Admin (leaf) key for those accounts, and the personal or workteam key for the other two (those two keys can only post `grok-usage`, not bot reports, sessions or usage). All eight secrets must differ. The Worker refuses every login while `DASHBOARD_PASSWORD_HASH` is missing or
 malformed, and refuses a key that is missing, shorter than 32 characters, or equal to another
 configured key. Keys are compared as SHA-256 and are never written to logs or to the Durable
 Object. Generate them with `scripts/gen-secrets.mjs` (it writes `ingest-key-sessions` and
