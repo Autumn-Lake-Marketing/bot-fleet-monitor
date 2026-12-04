@@ -148,6 +148,7 @@
      {
       "name": "Codex",
       "model": "gpt-6.2-sol",
+      "instance": "codex",
       "status": "running"
      },
      {
@@ -159,6 +160,7 @@
      {
       "name": "Grok",
       "model": "grok-4.7",
+      "instance": "cursor",
       "status": "running"
      }
     ]

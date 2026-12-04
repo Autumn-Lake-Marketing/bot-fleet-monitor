@@ -75,6 +75,11 @@ Top to bottom, in one scrolling column:
   **Near limit** at 80% or more; **Switch now** at 90% or more, or an exhausted 5-hour window;
   otherwise **OK**. **Use first** sits on Main Claude while it has room, or on Cursor when Main
   Claude needs a switch and Cursor has room; never on Admin Claude or Codex.
+  As in Session Monitor 3.3, a green bubble after the name counts the running sessions on that
+  account and a violet **🔍 N** counts review-stack reviewers running on it (both from the sessions
+  feed; hidden at 0; none on the Grok tiles). Cursor shows **Models** and **Other** as two rows,
+  each with its own bar. Until the Admin account pushes Grok usage, **Grok · Admin** is a grey
+  "not reported yet" tile with no chip.
 - **Sessions**: Session Monitor 3.3 (build 20)'s list. One row per session: status dot, owner bot,
   model · effort · tokens · cost, account chip, the step bar ("step 3/5"), or the review chip
   (**🔍 In review · r2/5**, **Review passed**, **📋 Report ready** with scores), run time, and ✕ to

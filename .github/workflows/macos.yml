@@ -55,6 +55,7 @@ jobs:
           "$BIN" --snapshot $STATE shots/slim-dark.png $SESS width=1440 height=900 dark > /dev/null
           "$BIN" --snapshot $STATE shots/slim-needs-empty.png $SESS width=1440 height=900 needs=none open=none > shots/slim-empty.log
           "$BIN" --snapshot $STATE shots/slim-needs-dismissed.png $SESS width=1440 height=900 open=none dismissed=first > shots/slim-dismissed.log
+          "$BIN" --snapshot $STATE shots/slim-grok-work-only.png $SESS width=1440 height=900 open=none grok=work > shots/slim-grokwork.log
           "$BIN" --snapshot $STATE shots/slim-sessions-open.png $SESS width=1440 height=1800 open=all recent > shots/slim-open.log
           "$BIN" --snapshot $STATE shots/slim-sessions-unset.png width=1440 height=700 sessions-state=unset > shots/slim-unset.log
           "$BIN" --snapshot $STATE shots/slim-sessions-notoken.png width=600 height=900 sessions-state=notoken > /dev/null
@@ -80,6 +81,13 @@ jobs:
           grep -F 'ACCOUNT Main Claude | 5-hour 38%, Weekly 29% | OK | resets 3:49 PM | Use first' shots/slim.log
           grep -F 'ACCOUNT Admin Claude | 5-hour 82%, Weekly 29% | Near limit' shots/slim.log
           grep -F 'ACCOUNT Cursor | Models 30%, Other 62% | OK' shots/slim.log
+          # Grok · Admin before the Admin account pushes: a grey "not reported yet" tile, no chip, not in the header.
+          grep -F 'ACCOUNT Grok · Admin | not reported yet –' shots/slim-grokwork.log
+          # Session Monitor 3.3 bubbles: running sessions (green) and running reviewers (violet) per account.
+          grep -F 'BUBBLES Main Claude | active=1 | reviewing=0' shots/slim.log
+          grep -F 'BUBBLES Admin Claude | active=1 | reviewing=0' shots/slim.log
+          grep -F 'BUBBLES Cursor | active=0 | reviewing=1' shots/slim.log
+          grep -F 'BUBBLES Codex | active=0 | reviewing=1' shots/slim.log
           grep -F 'ACCOUNT Grok · Admin | used 23% | OK' shots/slim.log
           if grep -E '^ACCOUNT (API|.*API ·)' shots/slim.log; then exit 1; fi
           # Sessions (Session Monitor 3.3 b20): lists, one card open, review chips and scores.

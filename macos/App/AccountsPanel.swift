@@ -32,6 +32,9 @@ private struct MonitorPanel<Content: View>: View {
 struct AccountsPanel: View {
     let cards: [AccountCard]
     let now: Double
+    /// Running sessions and running reviewers per sessions-feed account key (Session Monitor 3.3's bubbles).
+    var active: [String: Int] = [:]
+    var reviewing: [String: Int] = [:]
     @Environment(\.widthClass) private var width
 
     var body: some View {
@@ -44,20 +47,22 @@ struct AccountsPanel: View {
                 VStack(spacing: 0) {
                     ForEach(Array(cards.enumerated()), id: \.element.kind) { index, card in
                         if index > 0 { Rectangle().fill(Theme.line).frame(height: 1) }
-                        AccountTile(card: card, now: now, row: true)
+                        AccountTile(card: card, now: now, row: true, active: count(active, card), reviewing: count(reviewing, card))
                     }
                 }
             } else {
                 HStack(spacing: 0) {
                     ForEach(Array(cards.enumerated()), id: \.element.kind) { index, card in
                         if index > 0 { Rectangle().fill(Theme.line).frame(width: 1) }
-                        AccountTile(card: card, now: now, row: false)
+                        AccountTile(card: card, now: now, row: false, active: count(active, card), reviewing: count(reviewing, card))
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
+
+    private func count(_ m: [String: Int], _ card: AccountCard) -> Int { card.kind.sessionKey.flatMap { m[$0] } ?? 0 }
 
     private var meta: Text {
         let text = MonitorRules.headerText(cards)
@@ -71,19 +76,21 @@ private struct AccountTile: View {
     let card: AccountCard
     let now: Double
     let row: Bool
+    var active = 0
+    var reviewing = 0
 
     var body: some View {
         Group {
             if row {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) { title; useFirst }
+                        HStack(spacing: 6) { title; badges; useFirst }
                         numbers
                         details
                     }
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 8) {
-                        SignalChip(signal: card.signal)
+                        chip
                         labelledBars.frame(width: 150)
                     }
                 }
@@ -93,15 +100,17 @@ private struct AccountTile: View {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 6) {
                             title.fixedSize()
+                            badges
                             useFirst
                             Spacer(minLength: 4)
-                            SignalChip(signal: card.signal)
+                            chip
                         }
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 6) {
                                 title
+                                badges
                                 Spacer(minLength: 4)
-                                SignalChip(signal: card.signal)
+                                chip
                             }
                             useFirst
                         }
@@ -123,12 +132,60 @@ private struct AccountTile: View {
             .foregroundStyle(Theme.text).lineLimit(1)
     }
 
+    /// Session Monitor 3.3's bubbles after the name: green = running sessions on this account,
+    /// violet "🔍 N" = review-stack reviewers running on it. Hidden at 0.
+    @ViewBuilder private var badges: some View {
+        if active > 0 {
+            Text("\(active)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+                .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                .background(Capsule().fill(ST.greenFill)).fixedSize()
+                .help("\(active) active build\(active == 1 ? "" : "s")")
+                .accessibilityLabel("\(active) active build\(active == 1 ? "" : "s")")
+        }
+        if reviewing > 0 {
+            Text("🔍 \(reviewing)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+                .padding(.horizontal, 5).frame(minHeight: 18)
+                .background(Capsule().fill(ST.violetFill)).fixedSize()
+                .help("\(reviewing) reviewer\(reviewing == 1 ? "" : "s") running (review stack, not a session)")
+                .accessibilityLabel("\(reviewing) reviewing")
+        }
+    }
+
+    @ViewBuilder private var chip: some View {
+        if !card.notReported { SignalChip(signal: card.signal) }
+    }
+
     @ViewBuilder private var useFirst: some View {
         if card.useFirst { Pill(text: "Use first", tone: .indigo, uppercase: true) }
     }
 
     /// "6% weekly", or Cursor's "3.9% Models   22.9% Other". Numbers at Session Monitor 3.3 b20's size (12.5 pt semibold).
-    private var numbers: some View {
+    @ViewBuilder private var numbers: some View {
+        if split {
+            // Cursor: Session Monitor 3.3's rows, "Models 20% ▬▬▬" and "Other 62% ▬▬▬", each with its own bar.
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(card.headline.enumerated()), id: \.offset) { _, meter in
+                    HStack(spacing: 6) {
+                        Text(meter.label).font(Theme.F.small).foregroundStyle(Theme.text2).lineLimit(1).fixedSize()
+                        Text(meter.used.map(MonitorRules.pct) ?? (meter.noLimit ? "No limit" : "–"))
+                            .font(.system(size: 12.5, weight: .semibold)).monospacedDigit()
+                            .foregroundStyle(meter.signal == .ok ? Theme.text : Theme.fg(meter.signal.tone))
+                            .lineLimit(1).fixedSize()
+                        Bar(fraction: (meter.used ?? 0) / 100, tone: barTone(meter), height: 4)
+                            .frame(minWidth: 24, maxWidth: .infinity)
+                    }
+                    .frame(height: 18)
+                }
+            }
+        } else {
+            inlineNumbers
+        }
+    }
+
+    /// Two or more headline numbers (Cursor's Models and Other) get one row each.
+    private var split: Bool { card.headline.count > 1 }
+
+    private var inlineNumbers: some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             ForEach(Array(card.headline.enumerated()), id: \.offset) { _, meter in
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -179,11 +236,13 @@ private struct AccountTile: View {
         }
     }
 
-    private var barMeters: [MonitorMeter] { card.meters.filter { !$0.noLimit && $0.used != nil } }
+    /// Split rows already carry their own bars.
+    private var barMeters: [MonitorMeter] { (split ? card.others : card.meters).filter { !$0.noLimit && $0.used != nil } }
 
     private func barTone(_ meter: MonitorMeter) -> Tone { meter.signal == .ok ? .indigo : meter.signal.tone }
 
     private var tooltip: String {
+        if card.notReported { return "\(card.name): no usage pushed yet. The Admin account's Grok usage pusher hasn't reported." }
         let lines = card.meters.map { m -> String in
             let value = m.noLimit ? "no limit" : m.used.map { "\(MonitorRules.pct($0)) used" } ?? "–"
             let reset = m.resetAt.map { " · resets \(Fmt.full($0))" } ?? ""
